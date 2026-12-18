@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plasma Research Digital Twin</title>
+<meta name="claude:search" content="A virtual plasma research laboratory with seven live simulation labs: plasma generation and Paschen breakdown, plasma parameters and radio blackout, charged-particle drifts, particle-in-cell two-stream instability, Hall and gridded-ion electric propulsion, Langmuir probe and microwave interferometer diagnostics, and plasma–material sputtering and erosion. Students change parameters, watch animations and plots update, and record results to a lab notebook. Dark violet laboratory interface for aerospace, physics, electrical, ECE and computer science teaching.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3f8,#0f0d14);--card:light-dark(#ffffff,#1a1622);--card2:light-dark(#f0ecf7,#221c2d);--ink:light-dark(#1c1724,#eee9f6);--mut:light-dark(#625a70,#a99fb8);--line:light-dark(#e2dceb,#332a40);--acc:light-dark(#6b3fd6,#b597ff);--teal:light-dark(#0f7d74,#5cc8bd);--amb:light-dark(#b06a00,#f2b14a);--red:light-dark(#c0352b,#ff7b6e);--grn:light-dark(#2d7d32,#7fd38a);--cv:light-dark(#fbfaff,#120f19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","IBM Plex Sans",sans-serif;line-height:1.08;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:8px 14px;min-height:44px;font-weight:600}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 18px}
+.scroll{overflow-x:auto}
+canvas{display:block;width:100%;background:var(--cv);border-radius:12px;border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line)}
+header .wrap{display:flex;gap:16px 28px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-top:22px;padding-bottom:14px}
+header h1{font-size:clamp(30px,4.4vw,48px)}
+header h1 span{color:var(--acc)}
+header p{margin:6px 0 0;color:var(--mut);max-width:70ch}
+.disc{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:13px;font-weight:600;border-radius:999px;padding:3px 10px;border:1px solid var(--line);background:var(--card)}
+.c-aero{color:var(--teal)}.c-phy{color:var(--acc)}.c-ee{color:var(--amb)}.c-ece{color:var(--red)}.c-cse{color:var(--grn)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px;padding:9px 13px;border-radius:9px;border:1px solid transparent;min-height:40px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--acc);color:#fff}
+</style>
+<header><div class="wrap">
+ <div><h1>Plasma Research <span>Digital Twin</span></h1>
+ <p>A virtual plasma laboratory: generate a plasma, measure it, push particles, run a kinetic code, fire a thruster and erode a wall – then record what you find.</p></div>
+ <div class="disc"><span class="chip c-aero">Aerospace</span><span class="chip c-phy">Physics</span><span class="chip c-ee">Electrical</span><span class="chip c-ece">ECE</span><span class="chip c-cse">CSE</span></div>
+</div></header>
+<nav aria-label="Labs"><div class="wrap" id="nav">
+ <a href="#overview">Overview</a><a href="#generation">1 · Generation</a><a href="#parameters">2 · Parameters &amp; waves</a><a href="#particles">3 · Particle dynamics</a><a href="#pic">4 · PIC dynamics</a><a href="#propulsion">5 · Propulsion</a><a href="#diagnostics">6 · Diagnostics</a><a href="#pmi">7 · Plasma–material</a><a href="#notebook">Lab notebook <span id="nbCount"></span></a>
+</div></nav>
+
+<style>
+main{padding:18px 0 40px}
+.view[hidden]{display:none}
+.lab{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}
+@media(max-width:1180px){.lab{grid-template-columns:minmax(0,300px) minmax(0,1fr)}.lab .side{grid-column:1/-1}}
+@media(max-width:760px){.lab{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.lh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.lh h2{font-size:clamp(24px,3vw,34px)}
+.lh p{margin:4px 0 0;color:var(--mut);max-width:80ch}
+.ctl{display:grid;gap:12px}
+.ctl label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.ctl label b{color:var(--ink);font-weight:600;display:block}
+.ctl label b output{float:right;margin-left:8px;color:var(--acc);font-variant-numeric:tabular-nums;font-weight:700}
+.ctl input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.ctl select{padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--card2);font-size:16px}
+.ctl .row{display:flex;gap:8px;flex-wrap:wrap}
+.ctl h3{font-size:15px;color:var(--ink);margin-top:4px}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.big div{background:var(--card2);border-radius:10px;padding:10px}
+.big b{display:block;font-family:"Space Grotesk";font-size:24px;line-height:1.1;color:var(--acc)}
+.big span{font-size:12.5px;color:var(--mut)}
+.eq{font-family:"Times New Roman",serif;font-size:16px;background:var(--card2);border-radius:10px;padding:10px 12px;line-height:1.7;margin-top:10px}
+.lens{margin-top:12px;display:grid;gap:6px;font-size:14px}
+.lens div{padding-left:10px;border-left:3px solid var(--line)}
+.lens .a{border-color:var(--teal)}.lens .p{border-color:var(--acc)}.lens .e{border-color:var(--amb)}.lens .c{border-color:var(--red)}.lens .s{border-color:var(--grn)}
+.task{margin-top:12px;font-size:14px}
+.task ol{margin:6px 0 0;padding-left:20px}
+.status{font-weight:700;border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:14px}
+.ok{background:color-mix(in srgb,var(--grn) 18%,transparent);color:var(--grn)}
+.bad{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.warn{background:color-mix(in srgb,var(--amb) 20%,transparent);color:var(--amb)}
+.cap{font-size:13px;color:var(--mut);margin:6px 2px 12px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+</style>
+<main class="wrap">
+
+<!-- OVERVIEW -->
+<style>
+.ov{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.ov{grid-template-columns:minmax(0,1fr)}}
+.labs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:16px}
+.labs a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.labs a:hover{border-color:var(--acc)}
+.labs h3{font-size:19px;margin-bottom:4px}
+.labs p{margin:0;color:var(--mut);font-size:14px}
+.dots{display:flex;gap:5px;margin-top:8px}
+.dots i{width:10px;height:10px;border-radius:50%;display:block}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%}
+.pm{display:inline-block;min-width:26px;padding:2px 0;border-radius:6px;font-weight:700;color:#fff}
+.pm3{background:var(--acc)}.pm2{background:color-mix(in srgb,var(--acc) 62%,transparent)}.pm1{background:color-mix(in srgb,var(--acc) 30%,transparent);color:var(--ink)}
+.pochips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.pochips span{font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--acc);color:var(--acc)}
+</style>
+<section class="view" id="v-overview">
+ <div class="ov">
+  <div>
+   <canvas id="ovCv" height="360" aria-label="Animated plasma column with particles"></canvas>
+   <p class="cap">Live twin: a magnetised plasma column. Electrons (violet) gyrate tightly; ions (amber) gyrate wide and drift.</p>
+  </div>
+  <div class="card">
+   <h2 style="font-size:24px">One plasma, five disciplines</h2>
+   <p style="color:var(--mut);margin:6px 0 10px">Each lab shares the same physics engine and the same notebook, so a result found in one lab becomes an input in another: a density from the probe sets the blackout frequency; an ion energy from the thruster sets the wall erosion.</p>
+   <div class="scroll"><table class="matrix" id="matrix"></table></div>
+  </div>
+ </div>
+ <div class="labs" id="labCards"></div>
+ <div class="card" style="margin-top:16px" id="po">
+  <h2 style="font-size:22px">NBA programme outcomes (PO1–PO11) addressed</h2>
+  <p style="color:var(--mut);margin:6px 0 10px;font-size:14px">Mapping strength 3 = high, 2 = medium, 1 = low, per the NBA Tier-I SAR (GAPC v4.0). Use it to tag course outcomes that use this twin and to collect direct attainment evidence.</p>
+  <div class="scroll"><table class="matrix" id="poT"></table></div>
+  <div class="scroll" style="margin-top:12px"><table id="poK"></table></div>
+ </div>
+ <div class="card" style="margin-top:16px">
+  <h2 style="font-size:22px">Research pathways across labs</h2>
+  <div class="scroll"><table id="paths"></table></div>
+ </div>
+</section>
+
+<!-- 1 GENERATION -->
+<section class="view" id="v-generation" hidden>
+ <div class="lh"><div><h2>1 · Plasma generation</h2><p>Break down a gas between two electrodes (Townsend/Paschen), run the glow discharge through a ballast resistor, and compare with thermal ionisation in hot gas (Saha).</p></div><button class="pri" data-rec="generation">Record to notebook</button></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Gas<select id="g_gas"></select></label>
+   <label><b>Pressure p <output id="o_g_p"></output></b><input type="range" id="g_p" min="-2" max="2.3" step="0.01" value="0"></label>
+   <label><b>Electrode gap d <output id="o_g_d"></output></b><input type="range" id="g_d" min="0.1" max="10" step="0.05" value="1"></label>
+   <label><b>Secondary emission γ <output id="o_g_gam"></output></b><input type="range" id="g_gam" min="-3" max="-0.7" step="0.01" value="-2"></label>
+   <h3>Discharge circuit (EE)</h3>
+   <label><b>Supply voltage V<sub>s</sub> <output id="o_g_vs"></output></b><input type="range" id="g_vs" min="0" max="3000" step="10" value="600"></label>
+   <label><b>Ballast resistor R <output id="o_g_r"></output></b><input type="range" id="g_r" min="2" max="6" step="0.01" value="4"></label>
+   <h3>Thermal ionisation (Saha)</h3>
+   <label><b>Gas temperature T <output id="o_g_T"></output></b><input type="range" id="g_T" min="2000" max="30000" step="100" value="10000"></label>
+   <label><b>Heavy-particle density <output id="o_g_n"></output></b><input type="range" id="g_n" min="18" max="26" step="0.1" value="23"></label>
+  </div>
+  <div>
+   <canvas id="gTube" height="190" aria-label="Discharge tube animation"></canvas>
+   <p class="cap" id="gTubeCap"></p>
+   <canvas id="gPaschen" height="300" aria-label="Paschen curve"></canvas>
+   <p class="cap">Paschen curves for all gases (selected gas bold). Dot = your p·d; dashed line = supply voltage.</p>
+   <canvas id="gSaha" height="220" aria-label="Saha ionisation fraction"></canvas>
+   <p class="cap">Saha ionisation fraction vs temperature at the chosen density; dot = your T.</p>
+  </div>
+  <div class="side card">
+   <div id="gStatus" class="status"></div>
+   <dl class="kv" id="gOut"></dl>
+   <div class="eq">V<sub>b</sub> = B·pd / [ ln(A·pd) − ln ln(1 + 1/γ) ]<br>(pd)<sub>min</sub> = e·ln(1+1/γ)/A<br>I = (V<sub>s</sub> − V<sub>sus</sub>)/R &nbsp;(load line)<br>x²/(1−x) = 2.41×10²¹ T<sup>3/2</sup> e<sup>−U/kT</sup> / n</div>
+   <div class="lens"><div class="p"><b>Physics:</b> Townsend avalanche: each electron must create enough ions for γ to regenerate one electron at the cathode.</div><div class="e"><b>Electrical:</b> after breakdown the gas behaves as a negative-resistance load; R sets the stable operating current.</div><div class="a"><b>Aerospace:</b> breakdown sets the minimum altitude/pressure where spacecraft high-voltage electronics arc (Paschen minimum).</div></div>
+   <div class="task"><b>Try this</b><ol><li>Find the Paschen minimum for Ar and He. Which gas breaks down at the lowest voltage?</li><li>Raise γ (cathode material). How does V<sub>b</sub> change at low pd?</li><li>At what T does Ar reach 10 % ionisation at 10²³ m⁻³?</li></ol></div>
+  </div>
+ </div>
+</section>
+
+<!-- 2 PARAMETERS -->
+<section class="view" id="v-parameters" hidden>
+ <div class="lh"><div><h2>2 · Plasma parameters &amp; electromagnetic waves</h2><p>Compute the characteristic lengths, frequencies and dimensionless numbers of any plasma, and test which radio links survive it – the re-entry blackout and ionospheric reflection problem.</p></div><button class="pri" data-rec="parameters">Record to notebook</button></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Preset plasma<select id="p_pre"></select></label>
+   <label><b>Electron density n<sub>e</sub> <output id="o_p_n"></output></b><input type="range" id="p_n" min="6" max="22" step="0.05" value="18"></label>
+   <label><b>Electron temperature T<sub>e</sub> <output id="o_p_te"></output></b><input type="range" id="p_te" min="-2" max="4" step="0.01" value="1.3"></label>
+   <label><b>Ion temperature T<sub>i</sub> <output id="o_p_ti"></output></b><input type="range" id="p_ti" min="-2" max="4" step="0.01" value="0.7"></label>
+   <label><b>Magnetic field B <output id="o_p_b"></output></b><input type="range" id="p_b" min="-9" max="1" step="0.05" value="-1.7"></label>
+   <label>Ion species<select id="p_ion"><option value="1.008">H⁺</option><option value="4.003">He⁺</option><option value="16">O⁺</option><option value="28.01">N₂⁺ / air</option><option value="39.95">Ar⁺</option><option value="131.29" selected>Xe⁺</option></select></label>
+   <label><b>System size L <output id="o_p_L"></output></b><input type="range" id="p_L" min="-3" max="7" step="0.05" value="-1"></label>
+  </div>
+  <div>
+   <canvas id="pDisp" height="330" aria-label="Dispersion relation"></canvas>
+   <p class="cap">Dispersion: EM wave ω² = ω<sub>pe</sub>² + c²k² (violet) and electron plasma (Bohm–Gross) wave ω² = ω<sub>pe</sub>² + 3k²v<sub>te</sub>² (teal). Below f<sub>pe</sub> no wave propagates.</p>
+   <canvas id="pBands" height="250" aria-label="Communication bands"></canvas>
+   <p class="cap">Radio links through this plasma: bars right of the cutoff line get through.</p>
+  </div>
+  <div class="side card">
+   <div id="pStatus" class="status"></div>
+   <dl class="kv" id="pOut"></dl>
+   <div class="eq">λ<sub>D</sub> = (ε<sub>0</sub>kT<sub>e</sub>/n<sub>e</sub>e²)<sup>½</sup> &nbsp; N<sub>D</sub> = 4/3 π n λ<sub>D</sub>³<br>f<sub>pe</sub> = (n e²/ε<sub>0</sub>m<sub>e</sub>)<sup>½</sup>/2π ≈ 8.98 √n Hz<br>f<sub>ce</sub> = eB/2πm<sub>e</sub> ≈ 28 GHz/T &nbsp; r<sub>L</sub> = v<sub>⊥</sub>/ω<sub>c</sub><br>β = n k(T<sub>e</sub>+T<sub>i</sub>)/(B²/2μ<sub>0</sub>)</div>
+   <div class="lens"><div class="c"><b>ECE:</b> a link works only above the plasma frequency – S-band telemetry is lost when the re-entry sheath exceeds ~6×10¹⁶ m⁻³.</div><div class="p"><b>Physics:</b> a gas is a plasma when L ≫ λ<sub>D</sub>, N<sub>D</sub> ≫ 1 and ω<sub>pe</sub>τ ≫ 1.</div><div class="a"><b>Aerospace:</b> choose X- or Ka-band, or reduce n<sub>e</sub> (magnetic windows, quenchants) to cut blackout time.</div></div>
+   <div class="task"><b>Try this</b><ol><li>Load "Re-entry sheath". Which bands are blacked out?</li><li>Load "Ionosphere F-layer": why do HF signals reflect but GPS passes?</li><li>Find the density at which a 2.2 GHz link is lost.</li></ol></div>
+  </div>
+ </div>
+</section>
+
+<!-- 3 PARTICLES -->
+<section class="view" id="v-particles" hidden>
+ <div class="lh"><div><h2>3 · Charged-particle dynamics</h2><p>Integrate single-particle orbits with the Boris algorithm (the standard pusher in plasma codes) and watch gyration, E×B and grad-B drifts and magnetic-mirror trapping.</p></div><div class="row" style="display:flex;gap:8px"><button id="x_play">Pause</button><button id="x_reset">Reset</button><button class="pri" data-rec="particles">Record</button></div></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Scenario<select id="x_sc"><option value="gyro">Gyration in uniform B</option><option value="exb" selected>E×B drift</option><option value="gradb">Grad-B drift</option><option value="mirror">Magnetic mirror</option></select></label>
+   <label>Species<select id="x_sp"><option value="e">Electron</option><option value="p" selected>Proton</option><option value="ar">Ar⁺ ion</option></select></label>
+   <label><b>Magnetic field B<sub>0</sub> <output id="o_x_b"></output></b><input type="range" id="x_b" min="0.01" max="1" step="0.01" value="0.1"></label>
+   <label><b>Electric field E <output id="o_x_e"></output></b><input type="range" id="x_e" min="0" max="20000" step="100" value="5000"></label>
+   <label><b>Particle energy <output id="o_x_w"></output></b><input type="range" id="x_w" min="1" max="1000" step="1" value="50"></label>
+   <label><b>Pitch angle θ (mirror) <output id="o_x_th"></output></b><input type="range" id="x_th" min="5" max="85" step="1" value="40"></label>
+   <label><b>Mirror ratio R<sub>m</sub> <output id="o_x_rm"></output></b><input type="range" id="x_rm" min="1.5" max="10" step="0.1" value="3"></label>
+   <label><b>Grad-B scale L<sub>B</sub> (units of r<sub>L</sub>) <output id="o_x_lg"></output></b><input type="range" id="x_lg" min="5" max="60" step="1" value="15"></label>
+  </div>
+  <div>
+   <canvas id="xCv" height="420" aria-label="Particle orbit"></canvas>
+   <p class="cap" id="xCap"></p>
+   <canvas id="xT" height="170" aria-label="Time trace"></canvas>
+   <p class="cap" id="xTcap"></p>
+  </div>
+  <div class="side card">
+   <div id="xStatus" class="status"></div>
+   <dl class="kv" id="xOut"></dl>
+   <div class="eq">Boris: v⁻ = vⁿ + (qE/m)Δt/2 ; rotate v⁻ about B ; v<sup>n+1</sup> = v⁺ + (qE/m)Δt/2<br>v<sub>E</sub> = E×B/B² &nbsp; v<sub>∇B</sub> = ± ½ v<sub>⊥</sub> r<sub>L</sub> (B×∇B)/B²<br>μ = m v<sub>⊥</sub>²/2B conserved → trapped if sin²θ &gt; 1/R<sub>m</sub></div>
+   <div class="lens"><div class="s"><b>CSE:</b> Boris conserves energy in pure B exactly to round-off – change Δt and compare with an explicit Euler step.</div><div class="p"><b>Physics:</b> E×B drift is the same for electrons and ions (no current); grad-B drift is opposite for each (a current).</div><div class="a"><b>Aerospace:</b> E×B electron drift is the Hall current that gives the Hall thruster its name; magnetic mirrors trap radiation-belt particles.</div></div>
+  </div>
+ </div>
+</section>
+
+<!-- 4 PIC -->
+<section class="view" id="v-pic" hidden>
+ <div class="lh"><div><h2>4 · Plasma dynamics: 1D electrostatic particle-in-cell</h2><p>A real kinetic code running in your browser: cloud-in-cell charge deposition, spectral Poisson solve and leapfrog push. Watch two counter-streaming beams go unstable and compare the growth rate with linear theory.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="c_run" class="pri">Run</button><button id="c_step">Step</button><button id="c_reset">Reset</button><button data-rec="pic">Record</button></div></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Experiment<select id="c_mode"><option value="two">Two-stream instability</option><option value="lang">Langmuir oscillation</option><option value="beam">Bump-on-tail (weak beam)</option></select></label>
+   <label><b>Particles N <output id="o_c_n"></output></b><input type="range" id="c_n" min="2000" max="40000" step="1000" value="16000"></label>
+   <label><b>Beam drift v<sub>0</sub> <output id="o_c_v"></output></b><input type="range" id="c_v" min="0.2" max="2" step="0.01" value="1"></label>
+   <label><b>Thermal spread v<sub>th</sub> <output id="o_c_vt"></output></b><input type="range" id="c_vt" min="0" max="0.5" step="0.01" value="0.02"></label>
+   <label><b>Box length L <output id="o_c_L"></output></b><input type="range" id="c_L" min="4" max="40" step="0.1" value="10.47"></label>
+   <label><b>Grid cells N<sub>g</sub> <output id="o_c_g"></output></b><input type="range" id="c_g" min="32" max="256" step="32" value="64"></label>
+   <label><b>Time step ω<sub>p</sub>Δt <output id="o_c_dt"></output></b><input type="range" id="c_dt" min="0.02" max="0.4" step="0.01" value="0.1"></label>
+  </div>
+  <div>
+   <canvas id="cPh" height="380" aria-label="Phase space"></canvas>
+   <p class="cap">Phase space (x, v): beam 1 violet, beam 2 teal. Holes and vortices form when the wave traps particles.</p>
+   <canvas id="cEn" height="220" aria-label="Field energy"></canvas>
+   <p class="cap">Electrostatic field energy (log scale) vs time. Dashed line: linear-theory growth e<sup>2γt</sup>.</p>
+  </div>
+  <div class="side card">
+   <div class="big"><div><b id="c_t">0</b><span>time ω<sub>p</sub>t</span></div><div><b id="c_gth">–</b><span>γ theory (ω<sub>p</sub>)</span></div><div><b id="c_gm">–</b><span>γ measured</span></div><div><b id="c_E">–</b><span>energy drift</span></div></div>
+   <div class="eq">ρ<sub>j</sub> = Σ q W(x<sub>p</sub> − x<sub>j</sub>) (CIC) &nbsp; −k²φ<sub>k</sub> = −ρ<sub>k</sub>/ε<sub>0</sub><br>v<sup>n+½</sup> = v<sup>n−½</sup> + (q/m)E(x<sup>n</sup>)Δt ; x<sup>n+1</sup> = x<sup>n</sup> + v<sup>n+½</sup>Δt<br>Cold beams: ω² = k²v₀² + ω<sub>b</sub>² − ω<sub>b</sub>(4k²v₀² + ω<sub>b</sub>²)<sup>½</sup></div>
+   <div class="lens"><div class="s"><b>CSE:</b> numerical heating appears if Δx ≫ λ<sub>D</sub> or ω<sub>p</sub>Δt &gt; 0.2 – check the energy drift.</div><div class="p"><b>Physics:</b> instability needs k v₀ &lt; √2 ω<sub>b</sub>; it saturates when the wave traps the beams.</div><div class="c"><b>ECE:</b> the same beam–wave coupling drives travelling-wave tubes and klystrons.</div></div>
+   <div class="task"><b>Try this</b><ol><li>Run two-stream and compare measured vs theory γ.</li><li>Increase v₀ until the first mode becomes stable.</li><li>Langmuir mode: does the field energy oscillate at 2ω<sub>p</sub>?</li></ol></div>
+  </div>
+ </div>
+</section>
+
+<!-- 5 PROPULSION -->
+<section class="view" id="v-propulsion" hidden>
+ <div class="lh"><div><h2>5 · Electric propulsion</h2><p>Size a Hall-effect or gridded-ion thruster from discharge voltage and propellant flow, check the space-charge (Child–Langmuir) limit, and fly the mission with the rocket equation.</p></div><button class="pri" data-rec="propulsion">Record to notebook</button></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Thruster<select id="t_mode"><option value="hall">Hall-effect thruster</option><option value="grid">Gridded ion thruster</option></select></label>
+   <label>Propellant<select id="t_prop"><option>Xe</option><option>Kr</option><option>Ar</option><option value="I">I (iodine)</option></select></label>
+   <label><b>Discharge / beam voltage <output id="o_t_v"></output></b><input type="range" id="t_v" min="100" max="2000" step="10" value="300"></label>
+   <label><b>Anode mass flow ṁ <output id="o_t_m"></output></b><input type="range" id="t_m" min="0.5" max="30" step="0.1" value="5"></label>
+   <label><b>Mass utilisation η<sub>m</sub> <output id="o_t_em"></output></b><input type="range" id="t_em" min="0.5" max="0.98" step="0.01" value="0.9"></label>
+   <label><b>Voltage utilisation η<sub>v</sub> <output id="o_t_ev"></output></b><input type="range" id="t_ev" min="0.6" max="1" step="0.01" value="0.9"></label>
+   <label><b>Plume divergence θ <output id="o_t_th"></output></b><input type="range" id="t_th" min="5" max="45" step="1" value="20"></label>
+   <label class="hallonly"><b>Beam / discharge current η<sub>b</sub> <output id="o_t_eb"></output></b><input type="range" id="t_eb" min="0.5" max="0.95" step="0.01" value="0.8"></label>
+   <label class="gridonly"><b>Accel-grid voltage |V<sub>a</sub>| <output id="o_t_va"></output></b><input type="range" id="t_va" min="50" max="500" step="10" value="180"></label>
+   <label class="gridonly"><b>Grid gap <output id="o_t_gap"></output></b><input type="range" id="t_gap" min="0.3" max="2" step="0.05" value="0.6"></label>
+   <label class="gridonly"><b>Beam diameter <output id="o_t_db"></output></b><input type="range" id="t_db" min="5" max="50" step="1" value="30"></label>
+   <h3>Mission</h3>
+   <label><b>Dry mass <output id="o_t_md"></output></b><input type="range" id="t_md" min="50" max="5000" step="10" value="1000"></label>
+   <label><b>Propellant mass <output id="o_t_mp"></output></b><input type="range" id="t_mp" min="5" max="2000" step="5" value="200"></label>
+  </div>
+  <div>
+   <canvas id="tCv" height="300" aria-label="Thruster plume"></canvas>
+   <p class="cap" id="tCap"></p>
+   <canvas id="tCurve" height="280" aria-label="Isp and thrust vs voltage"></canvas>
+   <p class="cap">Specific impulse (violet) rises with voltage while thrust-to-power (amber, scaled) falls – the central electric-propulsion trade-off. Dots = operating point.</p>
+  </div>
+  <div class="side card">
+   <div class="big"><div><b id="t_T">–</b><span>thrust</span></div><div><b id="t_Isp">–</b><span>specific impulse</span></div><div><b id="t_P">–</b><span>input power</span></div><div><b id="t_eta">–</b><span>thrust efficiency</span></div></div>
+   <div id="tStatus" class="status"></div>
+   <dl class="kv" id="tOut"></dl>
+   <div class="eq">v<sub>i</sub> = (2eη<sub>v</sub>V/M)<sup>½</sup> &nbsp; I<sub>b</sub> = eη<sub>m</sub>ṁ/M<br>T = cos θ · η<sub>m</sub>ṁ v<sub>i</sub> &nbsp; I<sub>sp</sub> = T/ṁg<sub>0</sub> &nbsp; η = T²/2ṁP<br>J<sub>CL</sub> = (4ε<sub>0</sub>/9)(2e/M)<sup>½</sup>V<sub>T</sub><sup>3/2</sup>/d²<br>Δv = I<sub>sp</sub>g<sub>0</sub> ln(m<sub>0</sub>/m<sub>f</sub>)</div>
+   <div class="lens"><div class="a"><b>Aerospace:</b> high I<sub>sp</sub> saves propellant but needs power and time – compare with a 320 s chemical stage.</div><div class="e"><b>Electrical:</b> the power-processing unit must supply V·I<sub>d</sub>; thrust-to-power sets the solar-array size.</div><div class="p"><b>Physics:</b> the E×B Hall current traps electrons so the axial field can accelerate ions.</div></div>
+  </div>
+ </div>
+</section>
+
+<!-- 6 DIAGNOSTICS -->
+<section class="view" id="v-diagnostics" hidden>
+ <div class="lh"><div><h2>6 · Plasma diagnostics</h2><p>Measure a plasma you cannot see directly: sweep a Langmuir probe through realistic readout electronics and fit T<sub>e</sub> and n<sub>e</sub>, then cross-check density with a microwave interferometer.</p></div><button class="pri" data-rec="diagnostics">Record to notebook</button></div>
+ <div class="lab">
+  <div class="card ctl">
+   <h3>Hidden "true" plasma</h3>
+   <label><b>Density n<sub>e</sub> <output id="o_d_n"></output></b><input type="range" id="d_n" min="14" max="19" step="0.05" value="16.5"></label>
+   <label><b>Electron temperature T<sub>e</sub> <output id="o_d_te"></output></b><input type="range" id="d_te" min="0.5" max="20" step="0.1" value="3"></label>
+   <label><b>Plasma potential V<sub>p</sub> <output id="o_d_vp"></output></b><input type="range" id="d_vp" min="-10" max="30" step="0.5" value="8"></label>
+   <label>Ion<select id="d_ion"><option value="39.95">Ar⁺</option><option value="131.29">Xe⁺</option><option value="4.003">He⁺</option><option value="1.008">H⁺</option></select></label>
+   <h3>Probe &amp; electronics (EE/ECE)</h3>
+   <label><b>Probe area <output id="o_d_a"></output></b><input type="range" id="d_a" min="0.5" max="20" step="0.5" value="4"></label>
+   <label><b>Sense resistor <output id="o_d_r"></output></b><input type="range" id="d_r" min="1" max="1000" step="1" value="100"></label>
+   <label><b>ADC resolution <output id="o_d_bits"></output></b><input type="range" id="d_bits" min="6" max="16" step="1" value="10"></label>
+   <label><b>Noise (rms of full scale) <output id="o_d_noise"></output></b><input type="range" id="d_noise" min="0" max="3" step="0.05" value="0.3"></label>
+   <h3>Microwave interferometer (ECE)</h3>
+   <label><b>Frequency <output id="o_d_f"></output></b><input type="range" id="d_f" min="10" max="300" step="1" value="70"></label>
+   <label><b>Plasma length <output id="o_d_L"></output></b><input type="range" id="d_L" min="0.05" max="2" step="0.01" value="0.3"></label>
+   <div class="row"><button id="d_new">New noise sample</button></div>
+  </div>
+  <div>
+   <canvas id="dIV" height="300" aria-label="Probe I-V curve"></canvas>
+   <p class="cap">Measured I–V (dots, after ADC) and the true curve (line). Shaded band = fit window in the electron-retardation region.</p>
+   <canvas id="dLog" height="230" aria-label="Semi-log electron current"></canvas>
+   <p class="cap">ln(I<sub>e</sub>) vs V: slope = 1/T<sub>e</sub>. Fitted line in amber.</p>
+   <canvas id="dWave" height="170" aria-label="Interferometer waves"></canvas>
+   <p class="cap" id="dWaveCap"></p>
+  </div>
+  <div class="side card">
+   <div class="big"><div><b id="d_Tfit">–</b><span>T<sub>e</sub> fitted</span></div><div><b id="d_nfit">–</b><span>n<sub>e</sub> from I<sub>is</sub></span></div><div><b id="d_Vf">–</b><span>floating potential</span></div><div><b id="d_nint">–</b><span>n<sub>e</sub> interferometer</span></div></div>
+   <dl class="kv" id="dOut"></dl>
+   <div class="eq">I<sub>is</sub> = 0.61 n e A (kT<sub>e</sub>/M)<sup>½</sup> (Bohm)<br>I<sub>e</sub> = I<sub>es</sub> exp[(V − V<sub>p</sub>)/T<sub>e</sub>], I<sub>es</sub> = ¼ n e A v̄<sub>e</sub><br>Δφ = r<sub>e</sub> λ ∫n<sub>e</sub> dl &nbsp; n<sub>c</sub> = ε<sub>0</sub>m<sub>e</sub>ω²/e²</div>
+   <div class="lens"><div class="e"><b>Electrical:</b> the sense resistor converts µA–mA to volts; too large a resistor shifts the probe bias.</div><div class="s"><b>CSE:</b> least-squares on ln(I) – choose the fit window and see the bias in T<sub>e</sub>.</div><div class="c"><b>ECE:</b> the probing frequency must stay well above f<sub>pe</sub>, or the beam is cut off.</div></div>
+  </div>
+ </div>
+</section>
+
+<!-- 7 PMI -->
+<section class="view" id="v-pmi" hidden>
+ <div class="lh"><div><h2>7 · Plasma–material interaction</h2><p>Ions fall through the sheath, hit the wall and sputter it. Compute ion impact energy, sputtering yield, erosion rate, heat flux and wall lifetime for thruster channels, ion-optics grids, sputter targets and fusion walls.</p></div><button class="pri" data-rec="pmi">Record to notebook</button></div>
+ <div class="lab">
+  <div class="card ctl">
+   <label>Preset<select id="m_pre"></select></label>
+   <label>Ion<select id="m_ion"><option>Ar</option><option>Xe</option><option>Kr</option><option>Ne</option><option>He</option><option>H</option></select></label>
+   <label>Wall material<select id="m_tgt"></select></label>
+   <label><b>Plasma density <output id="o_m_n"></output></b><input type="range" id="m_n" min="15" max="20" step="0.05" value="17"></label>
+   <label><b>Electron temperature <output id="o_m_te"></output></b><input type="range" id="m_te" min="1" max="50" step="0.5" value="5"></label>
+   <label><b>Wall bias <output id="o_m_b"></output></b><input type="range" id="m_b" min="-1500" max="0" step="10" value="-400"></label>
+   <label><b>Wall thickness <output id="o_m_th"></output></b><input type="range" id="m_th" min="0.1" max="20" step="0.1" value="3"></label>
+  </div>
+  <div>
+   <canvas id="mY" height="300" aria-label="Sputter yield vs energy"></canvas>
+   <p class="cap">Sputtering yield vs ion energy for the chosen ion on each material (selected bold); dot = your impact energy.</p>
+   <canvas id="mAnim" height="260" aria-label="Sheath and surface animation"></canvas>
+   <p class="cap">Left: potential through presheath and sheath. Right: ions striking the wall and ejecting atoms at the computed yield.</p>
+  </div>
+  <div class="side card">
+   <div class="big"><div><b id="m_E">–</b><span>ion impact energy</span></div><div><b id="m_Yv">–</b><span>sputter yield (atoms/ion)</span></div><div><b id="m_rate">–</b><span>erosion rate</span></div><div><b id="m_life">–</b><span>wall lifetime</span></div></div>
+   <dl class="kv" id="mOut"></dl>
+   <div class="eq">Γ<sub>i</sub> = 0.61 n c<sub>s</sub>, c<sub>s</sub> = (kT<sub>e</sub>/M)<sup>½</sup><br>V<sub>f</sub> = ½T<sub>e</sub> ln(M/2πm<sub>e</sub>) &nbsp; E<sub>i</sub> = ½T<sub>e</sub> + e|V<sub>sheath</sub>|<br>Y(E) ∝ S<sub>n</sub>(ε)/U<sub>s</sub> · [1 − (E<sub>th</sub>/E)<sup>½</sup>]<sup>2.8</sup> (Yamamura)<br>ṡ = Y Γ<sub>i</sub> M<sub>t</sub>/ρ &nbsp; q ≈ 7 Γ<sub>i</sub> kT<sub>e</sub></div>
+   <div class="lens"><div class="a"><b>Aerospace:</b> channel-wall and grid erosion set thruster life (thousands of hours) – test magnetic shielding by lowering ion energy.</div><div class="p"><b>Physics:</b> below the threshold energy no atoms are ejected; heavy ions on light targets sputter weakly.</div><div class="e"><b>Electrical:</b> substrate bias is the knob used in sputter deposition and plasma etching.</div></div>
+   <p class="cap">Yields use a Yamamura-type empirical formula without material-specific Q factors – expect agreement with measured data within about a factor of 1.5–2.</p>
+  </div>
+ </div>
+</section>
+
+<!-- NOTEBOOK -->
+<section class="view" id="v-notebook" hidden>
+ <div class="lh"><div><h2>Lab notebook</h2><p>Every "Record" stores the inputs and key results with a timestamp. Compare runs, sweep a parameter, and export to CSV for your report.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="nb_csv" class="pri">Download CSV</button><button id="nb_copy">Copy CSV</button><button id="nb_clear">Clear notebook</button></div></div>
+ <div class="card"><div class="scroll"><table id="nbT"></table></div><p class="cap" id="nbEmpty">No runs recorded yet – press "Record" in any lab.</p></div>
+ <div class="lab" style="margin-top:16px;grid-template-columns:minmax(0,300px) minmax(0,1fr)">
+  <div class="card ctl">
+   <h3>Parameter sweep</h3>
+   <label>Study<select id="s_study"><option value="isp">Thruster: thrust-to-power vs Isp trade curve</option><option value="prop">Thruster: propellant comparison vs voltage</option><option value="yield">Sputter yield vs ion energy, all materials</option><option value="paschen">Breakdown voltage vs p·d, all gases</option><option value="blackout">Plasma frequency vs density, radio bands</option></select></label>
+   <p class="cap">Uses the current settings of the related lab for everything else.</p>
+   <button id="s_run" class="pri">Run sweep</button>
+  </div>
+  <div><canvas id="sCv" height="340" aria-label="Sweep result"></canvas><p class="cap" id="sCap"></p></div>
+ </div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* PRDT physics engine – SI units unless stated */
+const K={e:1.602176634e-19,me:9.1093837015e-31,amu:1.66053906660e-27,eps0:8.8541878128e-12,kB:1.380649e-23,c:2.99792458e8,mu0:1.25663706212e-6,g0:9.80665,re:2.8179403262e-15};
+const GAS={ // Paschen A [1/(cm Torr)], B [V/(cm Torr)] (Raizer), ionisation energy U [eV], mass [amu], glow colour
+ Ar:{A:12,B:180,U:15.76,M:39.95,col:'#c58cff',name:'Argon'},
+ N2:{A:12,B:342,U:15.58,M:28.01,col:'#ff9a8b',name:'Nitrogen'},
+ Air:{A:15,B:365,U:14.5,M:28.97,col:'#d9a3ff',name:'Air'},
+ He:{A:3,B:34,U:24.59,M:4.003,col:'#ffc2a8',name:'Helium'},
+ Ne:{A:4,B:100,U:21.56,M:20.18,col:'#ff7a45',name:'Neon'},
+ Xe:{A:26,B:350,U:12.13,M:131.29,col:'#8fb4ff',name:'Xenon'},
+ H2:{A:5,B:130,U:15.43,M:2.016,col:'#ff8fc7',name:'Hydrogen'},
+ CO2:{A:20,B:466,U:13.78,M:44.01,col:'#a9c6ff',name:'CO₂'}};
+const ION={Xe:{Z:54,M:131.29},Kr:{Z:36,M:83.80},Ar:{Z:18,M:39.95},I:{Z:53,M:126.90},He:{Z:2,M:4.003},H:{Z:1,M:1.008},Ne:{Z:10,M:20.18}};
+const TGT={ // Z, M [amu], surface binding Us [eV], density [kg/m3]
+ Cu:{Z:29,M:63.55,Us:3.49,rho:8960,name:'Copper'},Mo:{Z:42,M:95.95,Us:6.83,rho:10280,name:'Molybdenum'},
+ W:{Z:74,M:183.84,Us:8.68,rho:19250,name:'Tungsten'},Al:{Z:13,M:26.98,Us:3.36,rho:2700,name:'Aluminium'},
+ C:{Z:6,M:12.011,Us:7.41,rho:2200,name:'Graphite'},Ti:{Z:22,M:47.87,Us:4.89,rho:4506,name:'Titanium'},
+ Fe:{Z:26,M:55.85,Us:4.28,rho:7874,name:'Iron'}};
+
+// ---------- generation ----------
+function paschen(g,pd,gam){ // pd Torr·cm -> breakdown V (NaN if no breakdown)
+ const G=GAS[g];const den=Math.log(G.A*pd)-Math.log(Math.log(1+1/gam));
+ return den>0?G.B*pd/den:NaN;}
+function paschenMin(g,gam){const G=GAS[g];const pd=Math.E*Math.log(1+1/gam)/G.A;return {pd,V:paschen(g,pd,gam)};}
+function saha(g,T,ntot){ // ionisation fraction x for total heavy density ntot [m^-3]
+ const U=GAS[g].U*K.e;const S=2.4147e21*Math.pow(T,1.5)*Math.exp(-U/(K.kB*T))/ntot; // x^2/(1-x)=S
+ return (-S+Math.sqrt(S*S+4*S))/2;}
+
+// ---------- plasma parameters ----------
+function params(n,Te,Ti,B,Mi_amu){ // n m^-3, Te,Ti eV, B T
+ const mi=Mi_amu*K.amu, e=K.e;
+ const lD=Math.sqrt(K.eps0*Te*e/(n*e*e));
+ const wpe=Math.sqrt(n*e*e/(K.eps0*K.me)), wpi=Math.sqrt(n*e*e/(K.eps0*mi));
+ const wce=e*B/K.me, wci=e*B/mi;
+ const vte=Math.sqrt(Te*e/K.me), vti=Math.sqrt(Ti*e/mi);
+ const ncm=n*1e-6;
+ const lnL=Te<10?23-Math.log(Math.sqrt(ncm)*Math.pow(Te,-1.5)):24-Math.log(Math.sqrt(ncm)/Te);
+ const nuei=2.91e-6*ncm*Math.max(lnL,2)*Math.pow(Te,-1.5);
+ const ND=4/3*Math.PI*n*lD**3;
+ const beta=B>0?n*(Te+Ti)*e/(B*B/(2*K.mu0)):Infinity;
+ const cs=Math.sqrt(Te*e/mi);
+ return {lD,ND,fpe:wpe/2/Math.PI,fpi:wpi/2/Math.PI,fce:wce/2/Math.PI,fci:wci/2/Math.PI,
+  rLe:B>0?vte/wce:Infinity,rLi:B>0?vti/wci:Infinity,vte,vti,cs,lnL:Math.max(lnL,2),nuei,beta,wpe,wce,
+  nc:f=>K.eps0*K.me*(2*Math.PI*f)**2/(e*e)};}
+function emTransmit(f,fpe){return f>fpe;}
+
+// ---------- propulsion ----------
+function thruster(o){ // o: prop, V, mdot (mg/s), etaM, etaV, theta (deg), etaB (Hall), mode, Vacc, gap(mm), Dbeam(cm), transp
+ const M=ION[o.prop].M*K.amu, mdot=o.mdot*1e-6;
+ const vi=Math.sqrt(2*K.e*o.etaV*o.V/M);
+ const Ib=K.e*mdot*o.etaM/M;
+ const gamma=Math.cos(o.theta*Math.PI/180);
+ const T=gamma*mdot*o.etaM*vi;
+ const Isp=T/(mdot*K.g0);
+ let P,Id,Imax=null,perv=null;
+ if(o.mode==='hall'){Id=Ib/o.etaB;P=o.V*Id;}
+ else{Id=Ib;P=Ib*(o.V+200);const VT=o.V+o.Vacc,d=o.gap*1e-3,A=Math.PI*(o.Dbeam/200)**2;
+  const J=4*K.eps0/9*Math.sqrt(2*K.e/M)*Math.pow(VT,1.5)/(d*d);Imax=J*A*o.transp;perv=Ib/Imax;}
+ const eta=T*T/(2*mdot*P);
+ return {vi,Ib,Id,T,Isp,P,eta,TP:T/P,Imax,perv,ve:T/mdot};}
+function mission(Isp,mdry,mprop,mdot_mgs){const dv=Isp*K.g0*Math.log((mdry+mprop)/mdry);const tb=mprop/(mdot_mgs*1e-6);
+ const mchem=mdry*(Math.exp(dv/(320*K.g0))-1);return {dv,tb,mchem};}
+
+// ---------- diagnostics ----------
+function probeIV(V,o){ // o: n, Te, Vp, M (amu), A (mm^2)
+ const A=o.A*1e-6, M=o.M*K.amu;
+ const Iis=0.61*o.n*K.e*A*Math.sqrt(o.Te*K.e/M);
+ const Ies=0.25*o.n*K.e*A*Math.sqrt(8*o.Te*K.e/(Math.PI*K.me));
+ const Ie=V<o.Vp?Ies*Math.exp((V-o.Vp)/o.Te):Ies;
+ return {I:Ie-Iis,Iis,Ies};}
+function interfero(f,L,n0){ // parabolic profile peak n0 over length L: ∫n dl = 2/3 n0 L ; phase shift (rad)
+ const nl=2/3*n0*L, lam=K.c/f, nc=K.eps0*K.me*(2*Math.PI*f)**2/(K.e*K.e);
+ return {nl,phi:K.re*lam*nl,nc,cut:n0>=nc,fringes:K.re*lam*nl/(2*Math.PI)};}
+
+// ---------- plasma–material interaction ----------
+function sn(eps){return 0.5*Math.log(1+1.2288*eps)/(eps+0.1728*Math.sqrt(eps)+0.008*Math.pow(eps,0.1504));}
+function yamamura(ion,tgt,E){ // normal-incidence sputter yield (atoms/ion), Yamamura-type formula without electronic stopping
+ const i=ION[ion],t=TGT[tgt],M1=i.M,M2=t.M,Z1=i.Z,Z2=t.Z,Us=t.Us;
+ const g=4*M1*M2/(M1+M2)**2;
+ const Eth=M1>=M2?6.7*Us/g:(1+5.7*M1/M2)*Us/g;
+ if(E<=Eth) return 0;
+ const eps=0.03255/(Z1*Z2*Math.sqrt(Math.pow(Z1,2/3)+Math.pow(Z2,2/3)))*M2/(M1+M2)*E;
+ const Sn=8.478*Z1*Z2/Math.sqrt(Math.pow(Z1,2/3)+Math.pow(Z2,2/3))*M1/(M1+M2)*sn(eps); // eV·1e-15 cm^2
+ const r=M2/M1;
+ const a=M1<=M2?0.249*Math.pow(r,0.56)+0.0035*Math.pow(r,1.5):0.0875*Math.pow(r,-0.15)+0.165*r;
+ return 0.42*a*Sn/Us*Math.pow(1-Math.sqrt(Eth/E),2.8);}
+function pmi(o){ // o: ion,tgt,n,Te,bias (V, negative = more energy), thick (mm)
+ const i=ION[o.ion],t=TGT[o.tgt],Mi=i.M*K.amu;
+ const cs=Math.sqrt(o.Te*K.e/Mi), G=0.61*o.n*cs;
+ const Vf=o.Te*0.5*Math.log(Mi/(2*Math.PI*K.me)); // floating sheath drop (V)
+ const Esh=o.bias<0?Math.max(-o.bias,Vf):Vf;
+ const E=0.5*o.Te+Esh; // presheath + sheath
+ const Y=yamamura(o.ion,o.tgt,E);
+ const rate=Y*G*t.M*K.amu/t.rho; // m/s
+ const q=G*K.e*(2*o.Te+E+13.6)+G*K.e*0; // ion kinetic + electron (approx 2Te) + recombination ~
+ const qsh=7*G*o.Te*K.e; // sheath heat transmission (floating, gamma≈7)
+ const life=rate>0?o.thick*1e-3/rate/3600:Infinity;
+ return {cs,G,Vf,E,Y,rate,q:o.bias<0?qsh+G*K.e*(Esh-Vf):qsh,life,Eth:(()=>{const M1=i.M,M2=t.M,g=4*M1*M2/(M1+M2)**2;return M1>=M2?6.7*t.Us/g:(1+5.7*M1/M2)*t.Us/g;})()};}
+
+// ---------- two-stream theory ----------
+function twoStreamGamma(k,v0){ // symmetric cold beams, total wp=1 → wpb^2=1/2
+ const wb2=0.5,a=k*k*v0*v0;const w2=a+wb2-Math.sqrt(wb2*(4*a+wb2));return w2<0?Math.sqrt(-w2):0;}
+
+if(typeof module!=='undefined') module.exports={K,GAS,ION,TGT,paschen,paschenMin,saha,params,thruster,mission,probeIV,interfero,yamamura,pmi,twoStreamGamma};
+
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888';};
+let CC=null,CCk='';const C=()=>{const k=document.documentElement.dataset.theme+'|'+matchMedia('(prefers-color-scheme: dark)').matches;if(CC&&CCk===k)return CC;CCk=k;return CC=C0();};
+const C0=()=>({ink:css('--ink'),mut:css('--mut'),line:css('--line'),acc:css('--acc'),teal:css('--teal'),amb:css('--amb'),red:css('--red'),grn:css('--grn'),cv:css('--cv')});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// ---------- formatting ----------
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(x,d=2){if(!isFinite(x))return x>0?'∞':'–';if(x===0)return '0';const e=Math.floor(Math.log10(Math.abs(x)));if(e>=-2&&e<4)return (+x.toPrecision(d+1)).toString();const m=x/10**e;return m.toFixed(d)+'×10'+String(e).split('').map(c=>SUP[c]).join('');}
+function unit(x,u,d=3){if(!isFinite(x))return '∞';const P=[[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n']];const a=Math.abs(x);for(const[s,p]of P)if(a>=s*0.9999)return (+(x/s).toPrecision(d))+' '+p+u;return sci(x)+' '+u;}
+function hz(x){return unit(x,'Hz');}
+function len(x){return unit(x,'m');}
+// ---------- canvas ----------
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.max(260,r.width),h=+cv.getAttribute('height');if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.height=h+'px';}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return {g,w,h};}
+function plot(cv,o){ // o:{xr,yr,xlog,ylog,xl,yl,series:[{pts,col,w,dash,dots}],vlines,hlines,marks}
+ const {g,w,h}=setup(cv),c=C(),L=58,R=14,T=14,B=40,pw=w-L-R,ph=h-T-B;
+ const tx=v=>o.xlog?Math.log10(v):v,ty=v=>o.ylog?Math.log10(v):v;
+ const [x0,x1]=o.xr.map(tx),[y0,y1]=o.yr.map(ty);
+ const X=v=>L+(tx(v)-x0)/(x1-x0)*pw,Y=v=>T+ph-(ty(v)-y0)/(y1-y0)*ph;
+ g.font='12px "IBM Plex Sans",sans-serif';g.lineWidth=1;
+ const ticks=(a,b,log)=>{const t=[];if(log){for(let k=Math.ceil(a);k<=Math.floor(b);k++)t.push(10**k);}else{const st=nice((b-a)/5);for(let v=Math.ceil(a/st)*st;v<=b+1e-12;v+=st)t.push(+v.toPrecision(10));}return t;};
+ g.strokeStyle=c.line;g.fillStyle=c.mut;
+ for(const v of ticks(x0,x1,o.xlog)){const x=X(v);g.beginPath();g.moveTo(x,T);g.lineTo(x,T+ph);g.stroke();g.textAlign='center';g.fillText(o.xlog?sci(v,0):fmtT(v),x,T+ph+15);}
+ for(const v of ticks(y0,y1,o.ylog)){const y=Y(v);g.beginPath();g.moveTo(L,y);g.lineTo(L+pw,y);g.stroke();g.textAlign='right';g.fillText(o.ylog?sci(v,0):fmtT(v),L-6,y+4);}
+ g.textAlign='center';g.fillStyle=c.ink;g.fillText(o.xl||'',L+pw/2,h-6);
+ g.save();g.translate(13,T+ph/2);g.rotate(-Math.PI/2);g.fillText(o.yl||'',0,0);g.restore();
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+ for(const s of o.series||[]){g.strokeStyle=s.col;g.fillStyle=s.col;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);g.globalAlpha=s.a??1;
+  if(s.dots){for(const[a,b]of s.pts){if(!(isFinite(tx(a))&&isFinite(ty(b))))continue;g.beginPath();g.arc(X(a),Y(b),s.r||2,0,7);g.fill();}}
+  else{g.beginPath();let on=false;for(const[a,b]of s.pts){const ok=isFinite(tx(a))&&isFinite(ty(b))&&!(o.ylog&&b<=0);if(!ok){on=false;continue;}const xx=X(a),yy=Y(b);on?g.lineTo(xx,yy):g.moveTo(xx,yy);on=true;}g.stroke();}
+  g.globalAlpha=1;g.setLineDash([]);}
+ for(const v of o.vlines||[]){g.strokeStyle=v.col;g.setLineDash(v.dash||[5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(X(v.x),T);g.lineTo(X(v.x),T+ph);g.stroke();g.setLineDash([]);if(v.label){g.fillStyle=v.col;g.textAlign='left';g.fillText(v.label,X(v.x)+4,T+14);}}
+ for(const v of o.hlines||[]){g.strokeStyle=v.col;g.setLineDash(v.dash||[5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(L,Y(v.y));g.lineTo(L+pw,Y(v.y));g.stroke();g.setLineDash([]);if(v.label){g.fillStyle=v.col;g.textAlign='right';g.fillText(v.label,L+pw-4,Y(v.y)-5);}}
+ for(const m of o.marks||[]){if(!isFinite(tx(m.x))||!isFinite(ty(m.y)))continue;g.fillStyle=m.col;g.strokeStyle=c.cv;g.lineWidth=2;g.beginPath();g.arc(X(m.x),Y(m.y),m.r||6,0,7);g.fill();g.stroke();if(m.label){g.fillStyle=c.ink;g.textAlign='left';g.font='600 12px "IBM Plex Sans"';g.fillText(m.label,X(m.x)+9,Y(m.y)-8);}}
+ for(const t of o.labels||[]){if(!isFinite(tx(t.x))||!isFinite(ty(t.y)))continue;g.fillStyle=t.col;g.textAlign=t.align||'left';g.font=(t.bold?'600 ':'')+'12px "IBM Plex Sans"';g.fillText(t.t,X(t.x),Y(t.y));}
+ g.restore();g.strokeStyle=c.mut;g.strokeRect(L,T,pw,ph);
+ return {X,Y,L,T,pw,ph,g};}
+function nice(x){const e=10**Math.floor(Math.log10(x)),f=x/e;return (f<1.5?1:f<3?2:f<7?5:10)*e;}
+function fmtT(v){return Math.abs(v)>=1e4||(Math.abs(v)<1e-2&&v!==0)?sci(v,0):String(+v.toPrecision(4));}
+const logspace=(a,b,n)=>Array.from({length:n},(_,i)=>10**(a+(b-a)*i/(n-1)));
+const linspace=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+// ---------- slider helper ----------
+const S={};const fmtFns={};
+function bind(id,fmt,fn){const el=$(id);fmtFns[id]=fmt;const upd=()=>{S[id]=el.type==='range'?+el.value:el.value;const o=$('o_'+id);if(o)o.textContent=fmt?fmt(S[id]):S[id];};el.addEventListener('input',()=>{upd();fn();});upd();}
+function opt(sel,items){$(sel).innerHTML=items.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);}
+function kv(id,rows){$(id).innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');}
+function status(id,cls,t){const e=$(id);e.className='status '+cls;e.textContent=t;}
+const LAST={};
+// ================= OVERVIEW =================
+const LABS=[['generation','1 · Plasma generation','Paschen breakdown, glow discharge circuit, Saha ionisation','pea'],['parameters','2 · Parameters & waves','Debye length, frequencies, dispersion, radio blackout','pca'],['particles','3 · Particle dynamics','Boris pusher: gyration, E×B, grad-B, mirror','psa'],['pic','4 · PIC dynamics','Kinetic code: two-stream instability vs theory','spc'],['propulsion','5 · Electric propulsion','Hall & gridded-ion thrusters, Child–Langmuir, Δv','aep'],['diagnostics','6 · Diagnostics','Langmuir probe with ADC, microwave interferometer','ecsp'],['pmi','7 · Plasma–material','Sheath, sputtering yield, erosion, wall lifetime','ape']];
+const DC={a:'--teal',p:'--acc',e:'--amb',c:'--red',s:'--grn'};
+$('labCards').innerHTML=LABS.map(([h,t,d,k])=>`<a href="#${h}"><h3>${esc(t)}</h3><p>${esc(d)}</p><div class="dots">${[...k].map(x=>`<i style="background:var(${DC[x]})"></i>`).join('')}</div></a>`).join('');
+const MX=[['Aerospace','a'],['Physics','p'],['Electrical','e'],['ECE','c'],['CSE','s']];
+$('matrix').innerHTML='<tr><th>Discipline</th>'+LABS.map((l,i)=>`<th>${i+1}</th>`).join('')+'</tr>'+MX.map(([n,k])=>`<tr><td>${n}</td>${LABS.map(l=>`<td>${l[3].includes(k)?`<span class="dot" style="background:var(${DC[k]})" title="${n}"></span>`:''}</td>`).join('')}</tr>`).join('');
+$('paths').innerHTML='<tr><th>Research question</th><th>Labs, in order</th><th>What you produce</th></tr>'+[
+['How long will a 1.5 kW Hall thruster channel last?','5 → 2 → 7','Thrust/Isp, channel plasma parameters, wall erosion lifetime'],
+['When does an S-band re-entry link black out, and how to avoid it?','2 → 6','Critical density, interferometer check, band selection'],
+['Why do counter-streaming beams heat a plasma?','3 → 4','Drift physics, PIC growth rate vs linear theory'],
+['Which gas and pressure give the easiest plasma ignition?','1 → 6','Paschen minimum, probe-measured T_e and n_e of the glow'],
+['Design a sputter-deposition process for copper films','1 → 7 → 6','Bias, yield, deposition rate, diagnostics plan']].map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('');
+const PON=['Engineering Knowledge','Problem Analysis','Design/Development of Solutions','Conduct Investigations of Complex Problems','Engineering Tool Usage','The Engineer and The World','Ethics','Individual and Collaborative Team work','Communication','Project Management and Finance','Life-Long Learning'];
+const POM={generation:[3,3,1,2,2,1,0,0,0,0,1],parameters:[3,3,0,2,2,2,0,0,0,0,1],particles:[3,2,0,2,3,0,0,0,0,0,1],pic:[2,3,0,3,3,0,0,0,0,0,2],propulsion:[3,3,3,1,2,2,0,0,0,2,1],diagnostics:[2,2,1,3,3,0,1,0,0,0,1],pmi:[2,3,2,2,2,2,0,0,0,1,1],notebook:[0,1,0,2,1,0,2,2,3,1,2]};
+const POWHY=[['PO1','Plasma physics, electromagnetics and gas-discharge fundamentals in every lab (WK1–WK4).'],['PO2','Analyse breakdown, blackout, drifts, instability growth, erosion; reach substantiated conclusions.'],['PO3','Size a thruster for a mission; choose wall material and bias for a required lifetime.'],['PO4','Fit probe data, validate PIC growth rate against theory, cross-check density by two diagnostics (WK8).'],['PO5','Use and judge numerical tools: Boris pusher, PIC code, least-squares fitting – and their limits (WK6).'],['PO6','Spacecraft arcing safety, re-entry communications, propellant scarcity (Xe vs Kr/I), component lifetime.'],['PO7','Honest reporting of measured vs true values and uncertainty in the notebook.'],['PO8','Team research pathways that chain labs; each member owns one lab.'],['PO9','Notebook entries and CSV exports become the technical report and presentation.'],['PO10','Power, propellant and mass budgets; lifetime-driven cost of a thruster or chamber wall.'],['PO11','Open-ended pathways and "Try this" tasks build self-directed learning.']];
+const LABNAMES=[['generation','1 Gen.'],['parameters','2 Param.'],['particles','3 Part.'],['pic','4 PIC'],['propulsion','5 Prop.'],['diagnostics','6 Diag.'],['pmi','7 PMI'],['notebook','Notebook']];
+$('poT').innerHTML='<tr><th>PO</th>'+LABNAMES.map(l=>`<th>${l[1]}</th>`).join('')+'</tr>'+PON.map((n,i)=>`<tr><td><b>PO${i+1}</b> ${esc(n)}</td>${LABNAMES.map(([k])=>{const v=POM[k][i];return `<td>${v?`<span class="pm pm${v}">${v}</span>`:''}</td>`;}).join('')}</tr>`).join('');
+$('poK').innerHTML='<tr><th>PO</th><th>How the twin develops it</th></tr>'+POWHY.map(([a,b])=>`<tr><td><b>${a}</b></td><td>${esc(b)}</td></tr>`).join('');
+for(const [k] of LABNAMES){if(k==='notebook')continue;const lh=document.querySelector('#v-'+k+' .lh > div');if(lh){const d=document.createElement('div');d.className='pochips';d.innerHTML=POM[k].map((v,i)=>v>=2?`<span title="${esc(PON[i])} (strength ${v})">PO${i+1}</span>`:'').join('');lh.appendChild(d);}}
+let ovP=[];function ovInit(){ovP=Array.from({length:70},(_,i)=>({e:i<50,ph:Math.random()*7,r:i<50?3+Math.random()*5:14+Math.random()*16,x:Math.random(),y:0.25+Math.random()*0.5,s:0.6+Math.random()}));}ovInit();
+function ovDraw(t){const cv=$('ovCv');if(!cv.offsetParent)return;const {g,w,h}=setup(cv),c=C();
+ g.fillStyle=c.acc;for(let i=0;i<10;i++){g.globalAlpha=0.03;const m=i*h*0.025;g.fillRect(0,h*0.15+m,w,h*0.7-2*m);}g.globalAlpha=1;
+ g.strokeStyle=c.mut;g.globalAlpha=0.4;for(let i=0;i<8;i++){const y=h*0.12+i*h*0.76/7;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}g.globalAlpha=1;
+ g.fillStyle=c.mut;g.font='12px "IBM Plex Sans"';g.fillText('B',w-20,h*0.1);
+ for(const p of ovP){const om=p.e?6:0.8,ang=p.ph+t*om*p.s/1000;const drift=p.e?0:t*0.00002*p.s;const cx=((p.x+drift)%1)*w,cy=p.y*h;
+  const x=cx+Math.cos(ang)*p.r,y=cy+Math.sin(ang)*p.r*0.45;g.fillStyle=p.e?c.acc:c.amb;g.beginPath();g.arc(x,y,p.e?2:3.4,0,7);g.fill();}}
+
+// ================= 1 GENERATION =================
+opt('g_gas',Object.entries(GAS).map(([k,v])=>[k,v.name]));
+const pFmt=v=>sci(10**v,2)+' Torr',rFmt=v=>unit(10**v,'Ω');
+['g_gas','g_p','g_d','g_gam','g_vs','g_r','g_T','g_n'].forEach(id=>bind(id,{g_p:pFmt,g_d:v=>v+' cm',g_gam:v=>(10**v).toFixed(3),g_vs:v=>v+' V',g_r:rFmt,g_T:v=>v+' K',g_n:v=>sci(10**v,1)+' m⁻³'}[id],genUpd));
+function genCalc(){const gas=S.g_gas,p=10**S.g_p,d=S.g_d,gam=10**S.g_gam,pd=p*d,Vb=paschen(gas,pd,gam),mn=paschenMin(gas,gam);
+ const Vsus=mn.V,R=10**S.g_r,on=isFinite(Vb)&&S.g_vs>=Vb,I=on?Math.max(0,(S.g_vs-Vsus)/R):0;const x=saha(gas,S.g_T,10**S.g_n);
+ return {gas,p,d,gam,pd,Vb,mn,Vsus,R,on,I,x,Pd:I*Vsus};}
+function genUpd(){const r=genCalc();LAST.generation=r;
+ status('gStatus',r.on?'ok':'warn',r.on?`Breakdown: glow discharge running at ${unit(r.I,'A')}`:isFinite(r.Vb)?`No breakdown – need ${Math.round(r.Vb)} V, supply gives ${S.g_vs} V`:'No breakdown possible at this pd (left of the Paschen asymptote)');
+ kv('gOut',[['p·d',sci(r.pd)+' Torr·cm'],['Breakdown voltage V<sub>b</sub>',isFinite(r.Vb)?Math.round(r.Vb)+' V':'–'],['Paschen minimum',Math.round(r.mn.V)+' V at '+sci(r.mn.pd)+' Torr·cm'],['Sustaining voltage (≈ V<sub>min</sub>)',Math.round(r.Vsus)+' V'],['Discharge current',unit(r.I,'A')],['Power in discharge',unit(r.Pd,'W')],['Resistor dissipation',unit(r.I*r.I*r.R,'W')],['Saha ionisation fraction',sci(r.x)],['Ionisation energy U',GAS[r.gas].U+' eV']]);
+ $('gTubeCap').textContent=r.on?`${GAS[r.gas].name} glow: cathode dark space, negative glow and positive column at ${sci(r.p)} Torr.`:'Gas is an insulator: only the supply voltage is applied across the gap.';
+ drawPaschen(r);drawSaha(r);}
+function drawPaschen(r){const c=C(),ser=[];const cols=['#c58cff','#ff9a8b','#d9a3ff','#ffc2a8','#ff7a45','#8fb4ff','#ff8fc7','#a9c6ff'];
+ Object.keys(GAS).forEach((k,i)=>{const pts=logspace(-2,3,200).map(pd=>[pd,paschen(k,pd,r.gam)]).filter(p=>isFinite(p[1])&&p[1]>0);ser.push({pts,col:k===r.gas?c.acc:GAS[k].col,w:k===r.gas?3.5:1.2,a:k===r.gas?1:0.55});});
+ const labels=[r.gas].map(k=>{const m=paschenMin(k,r.gam);return {x:m.pd*1.15,y:m.V*0.8,t:GAS[k].name+' minimum '+Math.round(m.V)+' V',col:c.acc,bold:true};});
+ plot($('gPaschen'),{xr:[0.01,1000],yr:[50,20000],xlog:true,ylog:true,xl:'p·d (Torr·cm)',yl:'Breakdown voltage (V)',series:ser,labels,hlines:[{y:Math.max(51,S.g_vs),col:c.amb,label:'Supply '+S.g_vs+' V'}],marks:[{x:r.pd,y:isFinite(r.Vb)?r.Vb:60,col:r.on?c.grn:c.red,label:'you'}]});}
+function drawSaha(r){const c=C(),n=10**S.g_n;const ser=Object.keys(GAS).filter(k=>['Ar','He','Xe','N2'].includes(k)||k===r.gas).map(k=>({pts:linspace(2000,30000,140).map(T=>[T,saha(k,T,n)]),col:k===r.gas?c.acc:GAS[k].col,w:k===r.gas?3:1.3,a:k===r.gas?1:0.6}));
+ plot($('gSaha'),{xr:[2000,30000],yr:[1e-8,1],ylog:true,xl:'Temperature (K)',yl:'Ionisation fraction',series:ser,marks:[{x:S.g_T,y:Math.max(r.x,1.1e-8),col:c.amb,label:sci(r.x,1)}]});}
+let tubeT=0;function tubeDraw(t){const cv=$('gTube');if(!cv.offsetParent)return;const {g,w,h}=setup(cv),c=C(),r=LAST.generation;if(!r)return;
+ const x0=60,x1=w-60,y0=h*0.3,y1=h*0.7;g.strokeStyle=c.mut;g.lineWidth=2;g.beginPath();g.roundRect(x0-20,y0-14,x1-x0+40,y1-y0+28,26);g.stroke();
+ g.fillStyle=c.ink;g.fillRect(x0-6,y0,8,y1-y0);g.fillRect(x1-2,y0,8,y1-y0);g.font='12px "IBM Plex Sans"';g.fillStyle=c.mut;g.fillText('cathode (−)',x0-30,y1+34);g.fillText('anode (+)',x1-40,y1+34);
+ if(r.on){const col=GAS[r.gas].col,L=x1-x0,I=Math.min(1,0.25+Math.log10(1+r.I*1e3)/3);
+  const seg=(a,b,al)=>{g.globalAlpha=al*I;g.fillStyle=col;g.fillRect(x0+a*L,y0+4,(b-a)*L,y1-y0-8);};
+  seg(0,0.03,0.9);seg(0.07,0.2,1);seg(0.2,0.28,0.15);for(let i=0;i<14;i++){const f=(i+((t/900)%1))/14;seg(0.28+f*0.7,0.28+f*0.7+0.025,0.45+0.25*Math.sin(i+t/300));}seg(0.28,0.98,0.35);g.globalAlpha=1;
+  g.fillStyle=c.mut;g.fillText('negative glow',x0+0.08*L,y0-20);g.fillText('positive column',x0+0.55*L,y0-20);
+  for(let i=0;i<25;i++){const f=((i*0.137+t/1400)%1);g.fillStyle=c.acc;g.beginPath();g.arc(x0+f*L,y0+8+((i*37)%(y1-y0-16)),1.6,0,7);g.fill();}}
+ else{g.fillStyle=c.mut;g.textAlign='center';g.fillText('dark – no breakdown',(x0+x1)/2,(y0+y1)/2+4);g.textAlign='left';}}
+
+// ================= 2 PARAMETERS =================
+const PRE=[['Hall thruster channel',18,20,5,0.02,'131.29',0.02],['Re-entry plasma sheath',19,0.5,0.5,1e-9,'28.01',0.05],['Ionosphere F-layer',12,0.1,0.1,5e-5,'16',1e5],['Glow discharge (Ar)',16,2,0.03,1e-9,'39.95',0.05],['ICP etch reactor',17,3,0.05,1e-9,'39.95',0.3],['Solar wind at 1 AU',6.7,10,10,5e-9,'1.008',1e6],['Tokamak core',20,1e4,1e4,5,'1.008',2],['Lightning channel',24,2,2,1e-9,'28.01',0.01]];
+opt('p_pre',[['','Custom'],...PRE.map((p,i)=>[i,p[0]])]);
+$('p_pre').addEventListener('change',e=>{const p=PRE[+e.target.value];if(!p)return;const set=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('input'));};
+ set('p_n',p[1]);set('p_te',Math.log10(p[2]));set('p_ti',Math.log10(p[3]));set('p_b',Math.log10(p[4]));$('p_ion').value=p[5];set('p_L',Math.log10(p[6]));e.target.value=PRE.indexOf(p);});
+const eV=v=>{const x=10**v;return x>=1000?sci(x/1000,2)+' keV':(+x.toPrecision(3))+' eV';};
+['p_n','p_te','p_ti','p_b','p_ion','p_L'].forEach(id=>bind(id,{p_n:v=>sci(10**v,1)+' m⁻³',p_te:eV,p_ti:eV,p_b:v=>v<=-8.95?'≈ 0':unit(10**v,'T'),p_L:v=>len(10**v)}[id],parUpd));
+['p_n','p_te','p_ti','p_b','p_L'].forEach(id=>$(id).addEventListener('input',()=>{if(document.activeElement===$(id))$('p_pre').value='';}));
+const BANDS=[['HF 10 MHz',10e6],['VHF 150 MHz',150e6],['UHF 400 MHz',400e6],['GPS L1 1.575 GHz',1.575e9],['S-band 2.2 GHz',2.2e9],['C-band 5 GHz',5e9],['X-band 8.4 GHz',8.4e9],['Ku 14 GHz',14e9],['Ka 32 GHz',32e9],['W 94 GHz',94e9]];
+function parCalc(){const n=10**S.p_n,Te=10**S.p_te,Ti=10**S.p_ti,B=S.p_b<=-8.95?0:10**S.p_b,M=+S.p_ion,L=10**S.p_L;return {n,Te,Ti,B,M,L,...params(n,Te,Ti,B,M)};}
+function parUpd(){const r=parCalc();LAST.parameters=r;
+ const crit=[r.L>10*r.lD,r.ND>10,r.wpe/r.nuei>1];const okAll=crit.every(Boolean);
+ status('pStatus',okAll?'ok':'warn',okAll?'Plasma criteria met: L ≫ λD, ND ≫ 1, ωpe τ ≫ 1':'Not an ideal plasma: '+['system smaller than ~10 λD','too few particles per Debye sphere','collisions dominate (ωpe < νei)'].filter((_,i)=>!crit[i]).join('; '));
+ kv('pOut',[['Debye length λ<sub>D</sub>',len(r.lD)],['Particles in Debye sphere N<sub>D</sub>',sci(r.ND)],['Electron plasma freq f<sub>pe</sub>',hz(r.fpe)],['Ion plasma freq f<sub>pi</sub>',hz(r.fpi)],['Electron cyclotron f<sub>ce</sub>',r.B?hz(r.fce):'–'],['Ion cyclotron f<sub>ci</sub>',r.B?hz(r.fci):'–'],['Electron Larmor radius',r.B?len(r.rLe):'–'],['Ion Larmor radius',r.B?len(r.rLi):'–'],['Electron thermal speed',unit(r.vte,'m/s')],['Ion sound speed c<sub>s</sub>',unit(r.cs,'m/s')],['Coulomb log ln Λ',r.lnL.toFixed(1)],['e–i collision freq ν<sub>ei</sub>',hz(r.nuei)],['Plasma beta β',r.B?sci(r.beta):'∞ (unmagnetised)'],['Magnetised electrons? ω<sub>ce</sub>/ν<sub>ei</sub>',r.B?sci(r.wce/r.nuei/(2*Math.PI)*2*Math.PI):'–'],['Critical density at 2.2 GHz',sci(r.nc(2.2e9),2)+' m⁻³']]);
+ drawDisp(r);drawBands(r);}
+function drawDisp(r){const c=C(),fpe=r.fpe,kmax=4*2*Math.PI*fpe/K.c;const ks=linspace(0,kmax,200);
+ const em=ks.map(k=>[k,Math.sqrt(fpe**2+(K.c*k/(2*Math.PI))**2)]),bg=ks.map(k=>[k,Math.sqrt(fpe**2+3*(k*r.vte/(2*Math.PI))**2)]),light=ks.map(k=>[k,K.c*k/(2*Math.PI)]);
+ plot($('pDisp'),{xr:[0,kmax],yr:[0,em[em.length-1][1]*1.05],xl:'wavenumber k (rad/m)',yl:'frequency f (Hz)',series:[{pts:light,col:c.mut,w:1,dash:[4,4]},{pts:em,col:c.acc,w:3},{pts:bg,col:c.teal,w:2.5}],hlines:[{y:fpe,col:c.red,label:'cutoff f_pe = '+hz(fpe)}]});}
+function drawBands(r){const cv=$('pBands');const {g,w,h}=setup(cv),c=C();const L=150,R=20,x=f=>L+(Math.log10(f)-6)/(11.3-6)*(w-L-R);const bh=(h-30)/BANDS.length;
+ g.font='12px "IBM Plex Sans"';BANDS.forEach(([n,f],i)=>{const y=10+i*bh,ok=f>r.fpe;g.fillStyle=c.ink;g.textAlign='right';g.fillText(n,L-8,y+bh*0.62);g.fillStyle=ok?c.grn:c.red;g.globalAlpha=0.85;g.fillRect(L,y+3,x(f)-L,bh-7);g.globalAlpha=1;g.fillStyle=c.cv;g.textAlign='left';if(x(f)-L>60)g.fillText(ok?'passes':'blacked out',L+6,y+bh*0.62);});
+ const xc=Math.min(w-R,Math.max(L,x(r.fpe)));g.strokeStyle=c.amb;g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(xc,4);g.lineTo(xc,h-18);g.stroke();g.setLineDash([]);g.fillStyle=c.amb;g.textAlign='center';g.fillText('f_pe '+hz(r.fpe),Math.min(w-60,Math.max(L+40,xc)),h-4);}
+
+// ================= 3 PARTICLES =================
+const SP={e:{q:-1,m:K.me,n:'electron'},p:{q:1,m:1.6726e-27,n:'proton'},ar:{q:1,m:39.95*K.amu,n:'Ar⁺'}};
+['x_sc','x_sp','x_b','x_e','x_w','x_th','x_rm','x_lg'].forEach(id=>bind(id,{x_b:v=>v+' T',x_e:v=>unit(v,'V/m'),x_w:v=>v+' eV',x_th:v=>v+'°',x_rm:v=>v.toFixed(1),x_lg:v=>v}[id],xReset));
+let XP=null,xPlay=!reduce;$('x_play').textContent=xPlay?'Pause':'Play';
+$('x_play').onclick=()=>{xPlay=!xPlay;$('x_play').textContent=xPlay?'Pause':'Play';};$('x_reset').onclick=xReset;
+function xPhys(){const sp=SP[S.x_sp],B=S.x_b,E=S.x_e,W=S.x_w*K.e,v=Math.sqrt(2*W/sp.m),wc=Math.abs(sp.q)*K.e*B/sp.m,rL=v/wc;return {sp,B,E,v,wc,rL,vE:E/B,fc:wc/2/Math.PI,lc:Math.asin(Math.sqrt(1/S.x_rm))*180/Math.PI};}
+function xReset(){const sc=S.x_sc,ph=xPhys(),s=Math.sign(ph.sp.q);
+ // normalised units: length rL, time 1/wc (gyro period 2π); B normalised 1
+ let st={sc,s,t:0,trail:[],tr:[],x:0,y:0,z:0,vx:0,vy:0,vz:0,ph};
+ if(sc==='mirror'){const th=S.x_th*Math.PI/180;st.vx=Math.sin(th);st.vz=Math.cos(th);st.x=0;st.y=0;st.Lm=8;st.zmax=st.Lm*Math.sqrt(S.x_rm-1);}
+ else{st.vx=0;st.vy=1;st.vz=0;}
+ st.e=sc==='exb'?Math.min(0.6,ph.vE/ph.v):0; // E/(vB) normalised drift
+ XP=st;xUpd();}
+function Bf(st,x,y,z){if(st.sc==='gradb'){const b=1+x/S.x_lg;return [0,0,Math.max(0.05,b)];}
+ if(st.sc==='mirror'){const L=st.Lm;return [-x*z/(L*L),-y*z/(L*L),1+(z/L)**2];}return [0,0,1];}
+function xStep(st,dt){const s=st.s;const E=[0,st.e,0];// E along y → drift along x? E×B with B z: vE = E×B → (Ey,0)x(0,0,1) = (Ey,0,0)
+ const [bx,by,bz]=Bf(st,st.x,st.y,st.z);
+ let vx=st.vx+s*E[0]*dt/2,vy=st.vy+s*E[1]*dt/2,vz=st.vz+s*E[2]*dt/2;
+ const tx=s*bx*dt/2,ty=s*by*dt/2,tz=s*bz*dt/2,t2=tx*tx+ty*ty+tz*tz;
+ const px=vx+(vy*tz-vz*ty),py=vy+(vz*tx-vx*tz),pz=vz+(vx*ty-vy*tx);
+ const sx=2*tx/(1+t2),sy=2*ty/(1+t2),sz=2*tz/(1+t2);
+ vx+=py*sz-pz*sy;vy+=pz*sx-px*sz;vz+=px*sy-py*sx;
+ vx+=s*E[0]*dt/2;vy+=s*E[1]*dt/2;vz+=s*E[2]*dt/2;
+ st.vx=vx;st.vy=vy;st.vz=vz;st.x+=vx*dt;st.y+=vy*dt;st.z+=vz*dt;st.t+=dt;
+ if(st.sc==='mirror'&&Math.abs(st.z)>st.zmax){st.lost=true;}}
+function xUpd(){const ph=xPhys(),sc=S.x_sc;LAST.particles={sc,sp:ph.sp.n,B:ph.B,E:S.x_e,W:S.x_w,rL:ph.rL,fc:ph.fc,vE:ph.vE,lc:ph.lc,th:S.x_th,Rm:S.x_rm};
+ const trapped=S.x_th>ph.lc;
+ status('xStatus',sc==='mirror'?(trapped?'ok':'bad'):'ok',sc==='mirror'?(trapped?`Trapped: pitch angle ${S.x_th}° > loss cone ${ph.lc.toFixed(1)}°`:`Lost: pitch angle ${S.x_th}° is inside the loss cone (${ph.lc.toFixed(1)}°)`):sc==='exb'?`E×B drift ${unit(ph.vE,'m/s')} – same direction for any charge`:sc==='gradb'?`Grad-B drift ${unit(0.5*ph.v*ph.rL/(S.x_lg*ph.rL),'m/s')} – direction depends on charge`:`Gyrating at ${hz(ph.fc)}`);
+ kv('xOut',[['Speed v',unit(ph.v,'m/s')],['Gyro-frequency f<sub>c</sub>',hz(ph.fc)],['Gyro-period',unit(1/ph.fc,'s')],['Larmor radius r<sub>L</sub>',len(ph.rL)],['E×B drift E/B',unit(ph.vE,'m/s')],['E×B drift / v',sci(ph.vE/ph.v)],['Grad-B drift',unit(0.5*ph.v*ph.rL/(S.x_lg*ph.rL),'m/s')],['Loss-cone angle',ph.lc.toFixed(1)+'°'],['Magnetic moment μ',sci(0.5*ph.sp.m*(ph.v*Math.sin(S.x_th*Math.PI/180))**2/ph.B)+' J/T']]);
+ $('xCap').textContent={gyro:'Top view (x–y), B out of the screen. Trail length ≈ 3 gyro-orbits.',exb:'Top view (x–y): E points up, B out of the screen – the guiding centre drifts along E×B.',gradb:'Top view: |B| increases to the right; the orbit is tighter where B is strong, so the guiding centre drifts vertically.',mirror:'Side view (x–z): field lines converge at both ends (mirror throats at the dashed lines).'}[sc];
+ $('xTcap').textContent=sc==='mirror'?'Axial position z(t) (violet) and parallel speed (teal): a trapped particle bounces between the throats.':sc==='exb'?'Kinetic energy vs time: it oscillates once per gyro-orbit because the particle speeds up and slows down along E – the average stays fixed.':'Kinetic energy (normalised) vs time: constant in pure B – a check on the Boris integrator.';}
+function xFrame(){const st=XP;if(!st)return;const cv=$('xCv');if(!cv.offsetParent)return;
+ if(xPlay&&!(st.sc==='mirror'&&st.lost)){for(let i=0;i<6;i++){xStep(st,0.06);}st.trail.push([st.x,st.y,st.z]);if(st.trail.length>900)st.trail.shift();st.tr.push([st.t,st.z,st.vz,0.5*(st.vx**2+st.vy**2+st.vz**2)]);if(st.tr.length>1500)st.tr.shift();}
+ const {g,w,h}=setup(cv),c=C();const sc=st.sc;
+ let cx,cy,scale;if(sc==='mirror'){scale=Math.min(w/(2*st.zmax+8),h/12);cx=w/2;cy=h/2;}
+ else{scale=Math.min(w,h)/14;const last=st.trail[st.trail.length-1]||[0,0];cx=w/2-last[0]*scale*(sc==='gyro'?0:1);cy=h/2+last[1]*scale*(sc==='gyro'?0:1);if(sc==='exb'||sc==='gradb'){cx=w/2-last[0]*scale;cy=h/2+last[1]*scale;}}
+ g.strokeStyle=c.line;g.lineWidth=1;
+ if(sc==='mirror'){for(let k=-4;k<=4;k++){g.beginPath();for(let z=-st.zmax-3;z<=st.zmax+3;z+=0.2){const b=1+(z/st.Lm)**2,r=k*1.1/Math.sqrt(b);const X=cx+z*scale,Y=cy-r*scale;z<=-st.zmax-3+0.01?g.moveTo(X,Y):g.lineTo(X,Y);}g.stroke();}
+  g.strokeStyle=c.amb;g.setLineDash([5,4]);[-st.zmax,st.zmax].forEach(z=>{g.beginPath();g.moveTo(cx+z*scale,10);g.lineTo(cx+z*scale,h-10);g.stroke();});g.setLineDash([]);}
+ else{const step=scale*1.5;const ox=((cx%step)+step)%step,oy=((cy%step)+step)%step;for(let x=ox;x<w;x+=step)for(let y=oy;y<h;y+=step){g.fillStyle=c.mut;g.globalAlpha=sc==='gradb'?Math.min(1,0.2+0.6*(1+((x-cx)/scale)/S.x_lg)):0.45;g.beginPath();g.arc(x,y,sc==='gradb'?1.2+1.5*Math.max(0,(1+((x-cx)/scale)/S.x_lg)):1.6,0,7);g.fill();}g.globalAlpha=1;
+  if(sc==='exb'){g.strokeStyle=c.amb;g.fillStyle=c.amb;g.lineWidth=2;g.beginPath();g.moveTo(30,h-20);g.lineTo(30,h-70);g.stroke();g.beginPath();g.moveTo(24,h-64);g.lineTo(30,h-76);g.lineTo(36,h-64);g.fill();g.font='13px "IBM Plex Sans"';g.fillText('E',40,h-60);}}
+ const col=st.s<0?c.acc:c.amb;g.strokeStyle=col;g.lineWidth=2;g.beginPath();
+ st.trail.forEach((p,i)=>{const X=sc==='mirror'?cx+p[2]*scale:cx+p[0]*scale,Y=sc==='mirror'?cy-p[0]*scale:cy-p[1]*scale;i?g.lineTo(X,Y):g.moveTo(X,Y);});g.stroke();
+ const p=st.trail[st.trail.length-1];if(p){const X=sc==='mirror'?cx+p[2]*scale:cx+p[0]*scale,Y=sc==='mirror'?cy-p[0]*scale:cy-p[1]*scale;g.fillStyle=col;g.beginPath();g.arc(X,Y,6,0,7);g.fill();}
+ g.fillStyle=c.mut;g.font='12px "IBM Plex Sans"';g.fillText(sc==='mirror'?'z →':'B ⊙ (out of screen)',12,18);if(st.lost){g.fillStyle=c.red;g.font='600 15px "IBM Plex Sans"';g.fillText('Particle escaped through the loss cone',12,40);}
+ const tr=st.tr;if(tr.length>2){const t0=tr[0][0],t1=tr[tr.length-1][0];
+  if(sc==='mirror')plot($('xT'),{xr:[t0,t1+1e-6],yr:[-st.zmax*1.15,st.zmax*1.15],xl:'time (1/ω_c)',yl:'z (r_L)',series:[{pts:tr.map(a=>[a[0],a[1]]),col:c.acc},{pts:tr.map(a=>[a[0],a[2]*st.zmax]),col:c.teal,w:1.5}],hlines:[{y:st.zmax,col:c.amb},{y:-st.zmax,col:c.amb}]});
+  else{const e0=tr[0][3];plot($('xT'),{xr:[t0,t1+1e-6],yr:[0,Math.max(1.2,...tr.map(a=>a[3]/Math.max(e0,1e-9)))*1.1],xl:'time (1/ω_c)',yl:'W / W₀',series:[{pts:tr.map(a=>[a[0],a[3]/Math.max(e0,1e-9)]),col:c.acc}]});}}}
+
+// ================= 4 PIC =================
+['c_mode','c_n','c_v','c_vt','c_L','c_g','c_dt'].forEach(id=>bind(id,{c_n:v=>v.toLocaleString(),c_v:v=>v.toFixed(2),c_vt:v=>v.toFixed(2),c_L:v=>v.toFixed(2),c_g:v=>v,c_dt:v=>v.toFixed(2)}[id],picReset));
+let PIC=null,picRun=false;
+function picReset(){const N=S.c_n,L=S.c_L,Ng=S.c_g,mode=S.c_mode,v0=S.c_v,vt=S.c_vt;
+ const x=new Float64Array(N),v=new Float64Array(N),sp=new Uint8Array(N);const k1=2*Math.PI/L;
+ const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return (u-3)*Math.SQRT2;};
+ for(let i=0;i<N;i++){let xi=(i+0.5)*L/N;let vi;
+  if(mode==='two'){sp[i]=i%2;vi=(sp[i]?-v0:v0)+vt*gauss();}
+  else if(mode==='lang'){sp[i]=0;vi=vt*gauss();}
+  else{sp[i]=i%10===0?1:0;vi=sp[i]?v0*2+vt*gauss():vt*gauss();}
+  xi+=0.001*L*Math.cos(k1*xi)*(mode==='lang'?20:1);x[i]=((xi%L)+L)%L;v[i]=vi;}
+ PIC={N,L,Ng,dx:L/Ng,x,v,sp,q:-L/N,qm:-1,t:0,dt:S.c_dt,hist:[],E:new Float64Array(Ng),first:true,mode,v0};
+ picField();for(let i=0;i<N;i++){PIC.v[i]-=0.5*PIC.qm*picEat(PIC.x[i])*PIC.dt;}// half step back
+ PIC.W0=picEnergy();PIC.hist=[[0,PIC.Wf]];
+ const g=mode==='two'?twoStreamGamma(k1,v0):0;$('c_gth').textContent=mode==='two'?g.toFixed(3):mode==='lang'?'ω = 1 osc.':'–';picDraw();picStats();}
+function picField(){const P=PIC,Ng=P.Ng,dx=P.dx,rho=new Float64Array(Ng);
+ for(let i=0;i<P.N;i++){const xg=P.x[i]/dx,j=Math.floor(xg),f=xg-j,j0=((j%Ng)+Ng)%Ng,j1=(j0+1)%Ng;rho[j0]+=P.q*(1-f)/dx;rho[j1]+=P.q*f/dx;}
+ for(let j=0;j<Ng;j++)rho[j]+=1; // neutralising ions
+ // spectral Poisson via DFT
+ const E=new Float64Array(Ng);for(let m=1;m<Ng/2;m++){let re=0,im=0;for(let j=0;j<Ng;j++){const a=-2*Math.PI*m*j/Ng;re+=rho[j]*Math.cos(a);im+=rho[j]*Math.sin(a);}
+  const k=2*Math.PI*m/P.L;const kk=k*Math.sin(k*dx/2)/(k*dx/2);// E_k = -i rho_k / k
+  const er=im/kk,ei=-re/kk;for(let j=0;j<Ng;j++){const a=2*Math.PI*m*j/Ng;E[j]+=2*(er*Math.cos(a)-ei*Math.sin(a))/Ng;}}
+ P.E=E;let W=0;for(let j=0;j<Ng;j++)W+=0.5*E[j]*E[j]*dx;P.Wf=W;}
+function picEat(x){const P=PIC,xg=x/P.dx,j=Math.floor(xg),f=xg-j,j0=((j%P.Ng)+P.Ng)%P.Ng;return P.E[j0]*(1-f)+P.E[(j0+1)%P.Ng]*f;}
+function picEnergy(){const P=PIC;let K2=0;const m=P.q/P.qm;for(let i=0;i<P.N;i++)K2+=0.5*m*P.v[i]**2;P.Wk=K2;return K2+P.Wf;}
+function picStep(){const P=PIC;for(let i=0;i<P.N;i++){P.v[i]+=P.qm*picEat(P.x[i])*P.dt;let x=P.x[i]+P.v[i]*P.dt;x%=P.L;if(x<0)x+=P.L;P.x[i]=x;}P.t+=P.dt;picField();}
+function picStats(){const P=PIC;$('c_t').textContent=P.t.toFixed(1);const Wt=picEnergy();$('c_E').textContent=((Wt-P.W0)/P.W0*100).toFixed(2)+' %';
+ // measured growth: fit slope of ln W over window where W between 1e2..1e4 × initial
+ const h=P.hist;if(P.mode==='two'&&h.length>20){const wmax=Math.max(...h.map(a=>a[1]));const tsat=(h.find(a=>a[1]>0.2*wmax)||h[h.length-1])[0];const early=h.filter(a=>a[0]<tsat);const wmin=Math.min(...early.map(a=>a[1]));const tmin=(early.find(a=>a[1]===wmin)||h[0])[0];const pts=early.filter(a=>a[0]>tmin&&a[1]>wmin*20&&a[1]<0.02*wmax);if(pts.length>8){let sx=0,sy=0,sxx=0,sxy=0;for(const[t,w]of pts){const y=Math.log(w);sx+=t;sy+=y;sxx+=t*t;sxy+=t*y;}const n=pts.length,sl=(n*sxy-sx*sy)/(n*sxx-sx*sx);P.gm=sl/2;$('c_gm').textContent=P.gm.toFixed(3);}else $('c_gm').textContent='…';}
+ else $('c_gm').textContent='–';
+ LAST.pic={mode:P.mode,N:P.N,L:P.L,Ng:P.Ng,dt:P.dt,v0:P.v0,vt:S.c_vt,t:P.t,gth:P.mode==='two'?twoStreamGamma(2*Math.PI/P.L,P.v0):null,gm:P.gm??null,drift:(Wt-P.W0)/P.W0};}
+function picDraw(){const P=PIC,cv=$('cPh');if(!cv.offsetParent||!P)return;const {g,w,h}=setup(cv),c=C();const vmax=Math.max(1.5*P.v0*(P.mode==='beam'?2:1),0.6+4*S.c_vt);
+ const L=40,B=24;g.fillStyle=c.mut;g.font='12px "IBM Plex Sans"';g.fillText('v',8,16);g.fillText('x →',w-30,h-6);
+ g.strokeStyle=c.line;g.strokeRect(L,6,w-L-8,h-B-6);g.beginPath();g.moveTo(L,6+(h-B-6)/2);g.lineTo(w-8,6+(h-B-6)/2);g.stroke();
+ const sx=(w-L-8)/P.L,sy=(h-B-6)/(2*vmax),c0=c.acc,c1=c.teal;const step=Math.max(1,Math.floor(P.N/12000));
+ g.globalAlpha=0.75;for(let i=0;i<P.N;i+=step){g.fillStyle=P.sp[i]?c1:c0;g.fillRect(L+P.x[i]*sx,6+(vmax-P.v[i])*sy,1.6,1.6);}g.globalAlpha=1;
+ g.fillStyle=c.mut;g.textAlign='right';g.fillText('+'+vmax.toFixed(1),L-4,16);g.fillText('−'+vmax.toFixed(1),L-4,h-B);g.textAlign='left';
+ const hh=P.hist,c2=C();if(hh.length>1){const w0=hh[0][1]||1e-12;const g0=P.mode==='two'?twoStreamGamma(2*Math.PI/P.L,P.v0):0;
+  const ys=hh.map(a=>a[1]).filter(v=>v>0);const ymin=Math.max(Math.min(...ys)/3,1e-14),ymax=Math.max(...ys)*5;
+  const th=g0>0?hh.map(a=>[a[0],w0*Math.exp(2*g0*a[0])]).filter(a=>a[1]<ymax):[];
+  plot($('cEn'),{xr:[0,Math.max(10,hh[hh.length-1][0])],yr:[ymin,ymax],ylog:true,xl:'time ω_p t',yl:'field energy',series:[{pts:hh,col:c2.acc,w:2},{pts:th,col:c2.amb,w:1.5,dash:[6,4]}]});}}
+$('c_run').onclick=()=>{picRun=!picRun;$('c_run').textContent=picRun?'Pause':'Run';};
+$('c_step').onclick=()=>{for(let i=0;i<5;i++){picStep();PIC.hist.push([PIC.t,PIC.Wf]);}picStats();picDraw();};
+$('c_reset').onclick=()=>{picRun=false;$('c_run').textContent='Run';picReset();};
+function picFrame(){if(!picRun||!PIC||!$('cPh').offsetParent)return;const n=Math.max(1,Math.round(6e4/PIC.N));for(let i=0;i<n;i++){picStep();PIC.hist.push([PIC.t,PIC.Wf]);}if(PIC.hist.length>4000)PIC.hist.splice(0,PIC.hist.length-4000);picStats();picDraw();if(PIC.t>200){picRun=false;$('c_run').textContent='Run';}}
+
+// ================= 5 PROPULSION =================
+['t_mode','t_prop','t_v','t_m','t_em','t_ev','t_th','t_eb','t_va','t_gap','t_db','t_md','t_mp'].forEach(id=>bind(id,{t_v:v=>v+' V',t_m:v=>v.toFixed(1)+' mg/s',t_em:v=>v.toFixed(2),t_ev:v=>v.toFixed(2),t_th:v=>v+'°',t_eb:v=>v.toFixed(2),t_va:v=>v+' V',t_gap:v=>v.toFixed(2)+' mm',t_db:v=>v+' cm',t_md:v=>v+' kg',t_mp:v=>v+' kg'}[id],propUpd));
+function propO(V){return {mode:S.t_mode,prop:S.t_prop,V:V??S.t_v,mdot:S.t_m,etaM:S.t_em,etaV:S.t_ev,theta:S.t_th,etaB:S.t_eb,Vacc:S.t_va,gap:S.t_gap,Dbeam:S.t_db,transp:0.75};}
+function propUpd(){document.querySelectorAll('.hallonly').forEach(e=>e.hidden=S.t_mode!=='hall');document.querySelectorAll('.gridonly').forEach(e=>e.hidden=S.t_mode!=='grid');
+ const r=thruster(propO()),m=mission(r.Isp,S.t_md,S.t_mp,S.t_m);LAST.propulsion={...propO(),...r,...m};
+ $('t_T').textContent=unit(r.T,'N');$('t_Isp').textContent=Math.round(r.Isp)+' s';$('t_P').textContent=unit(r.P,'W');$('t_eta').textContent=(r.eta*100).toFixed(1)+' %';
+ if(S.t_mode==='grid')status('tStatus',r.perv>1?'bad':r.perv>0.8?'warn':'ok',r.perv>1?`Space-charge limited: beam needs ${unit(r.Ib,'A')} but grids extract only ${unit(r.Imax,'A')}`:`Grids at ${(r.perv*100).toFixed(0)} % of the Child–Langmuir limit`);
+ else status('tStatus',r.eta>0.45?'ok':'warn',`Hall thruster: ${unit(r.T/r.P*1e6,'')}mN/kW thrust-to-power`);
+ kv('tOut',[['Ion exit speed v<sub>i</sub>',unit(r.vi,'m/s')],['Effective exhaust speed',unit(r.ve,'m/s')],['Beam current I<sub>b</sub>',unit(r.Ib,'A')],[S.t_mode==='hall'?'Discharge current I<sub>d</sub>':'Beam + discharge loss',unit(r.Id,'A')],['Thrust-to-power',(r.T/r.P*1e6).toFixed(1)+' mN/kW'],...(S.t_mode==='grid'?[['Child–Langmuir max current',unit(r.Imax,'A')]]:[]),['Mission Δv',unit(m.dv,'m/s')],['Burn time at this flow',(m.tb/86400).toFixed(1)+' days'],['Chemical (320 s) propellant for same Δv',Math.round(m.mchem)+' kg'],['Propellant saved',Math.round(m.mchem-S.t_mp)+' kg']]);
+ $('tCap').textContent=`${S.t_mode==='hall'?'Hall thruster':'Gridded ion thruster'} firing ${({Xe:'xenon',Kr:'krypton',Ar:'argon',I:'iodine'})[S.t_prop]}: plume half-angle ${S.t_th}°, ions leave at ${unit(r.vi,'m/s')}.`;
+ const c=C(),Vs=linspace(100,2000,120),rs=Vs.map(V=>thruster(propO(V)));const IspMax=Math.max(...rs.map(a=>a.Isp))*1.1,TPmax=Math.max(...rs.map(a=>a.TP))*1.1,f=IspMax/TPmax;
+ plot($('tCurve'),{xr:[100,2000],yr:[0,IspMax],xl:'voltage (V)',yl:'Isp (s)',series:[{pts:rs.map((a,i)=>[Vs[i],a.Isp]),col:c.acc,w:3},{pts:rs.map((a,i)=>[Vs[i],a.TP*f]),col:c.amb,w:2.5}],marks:[{x:S.t_v,y:r.Isp,col:c.acc,label:Math.round(r.Isp)+' s'},{x:S.t_v,y:r.TP*f,col:c.amb,label:(r.TP*1e6).toFixed(0)+' mN/kW'}]});}
+let plume=[];function tFrame(t){const cv=$('tCv');if(!cv.offsetParent)return;const {g,w,h}=setup(cv),c=C(),r=LAST.propulsion;if(!r)return;
+ const x0=110,cy=h/2,hall=S.t_mode==='hall';g.fillStyle=c.card2||c.line;
+ g.fillStyle=c.mut;g.globalAlpha=0.25;g.fillRect(20,cy-80,x0-20,160);g.globalAlpha=1;g.strokeStyle=c.mut;g.strokeRect(20,cy-80,x0-20,160);
+ if(hall){g.fillStyle=c.red;g.fillRect(40,cy-60,60,14);g.fillRect(40,cy+46,60,14);g.fillStyle=c.amb;g.fillRect(40,cy-10,60,20);g.fillStyle=c.mut;g.font='11px "IBM Plex Sans"';g.fillText('magnets',42,cy-66);g.fillText('anode / gas',42,cy+28);
+  g.strokeStyle=c.acc;g.lineWidth=2;g.beginPath();g.ellipse(x0+4,cy-53,8,4,0,0,7);g.stroke();g.beginPath();g.ellipse(x0+4,cy+53,8,4,0,0,7);g.stroke();g.fillStyle=c.acc;g.fillText('E×B Hall current',x0-30,cy-90);}
+ else{for(const dx of[0,8]){g.strokeStyle=dx?c.teal:c.amb;g.lineWidth=3;for(let y=cy-70;y<cy+70;y+=12){g.beginPath();g.moveTo(x0-6+dx,y);g.lineTo(x0-6+dx,y+7);g.stroke();}}g.fillStyle=c.mut;g.font='11px "IBM Plex Sans"';g.fillText('screen / accel grids',x0-70,cy-90);}
+ const rate=reduce?0:Math.min(10,2+r.Ib*1.2),th=S.t_th*Math.PI/180,spd=1.5+r.vi/8000;const colP={Xe:'#8fb4ff',Kr:'#d9c2ff',Ar:'#c58cff',I:'#ff9fd0'}[S.t_prop];
+ for(let i=0;i<rate;i++){const a=(Math.random()*2-1)*th;plume.push({x:x0+10,y:cy+(Math.random()*2-1)*45,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd});}
+ plume=plume.filter(p=>p.x<w+5&&p.y>-5&&p.y<h+5);if(plume.length>1500)plume.splice(0,plume.length-1500);
+ g.fillStyle=colP;g.globalAlpha=0.8;for(const p of plume){p.x+=p.vx;p.y+=p.vy;g.fillRect(p.x,p.y,2.2,2.2);}g.globalAlpha=1;
+ g.strokeStyle=c.mut;g.setLineDash([4,4]);g.beginPath();g.moveTo(x0+10,cy-45);g.lineTo(w,cy-45-(w-x0)*Math.tan(th));g.moveTo(x0+10,cy+45);g.lineTo(w,cy+45+(w-x0)*Math.tan(th));g.stroke();g.setLineDash([]);
+ g.fillStyle=c.ink;g.font='600 14px "IBM Plex Sans"';g.fillText(`T = ${unit(r.T,'N')}   Isp = ${Math.round(r.Isp)} s`,w-260,26);}
+
+// ================= 6 DIAGNOSTICS =================
+['d_n','d_te','d_vp','d_ion','d_a','d_r','d_bits','d_noise','d_f','d_L'].forEach(id=>bind(id,{d_n:v=>sci(10**v,1)+' m⁻³',d_te:v=>v.toFixed(1)+' eV',d_vp:v=>v+' V',d_a:v=>v+' mm²',d_r:v=>v+' Ω',d_bits:v=>v+' bit',d_noise:v=>v.toFixed(2)+' %',d_f:v=>v+' GHz',d_L:v=>v.toFixed(2)+' m'}[id],diagUpd));
+let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};const gn=()=>Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(2*Math.PI*rnd());
+$('d_new').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;diagUpd();};
+function diagUpd(){const o={n:10**S.d_n,Te:S.d_te,Vp:S.d_vp,M:+S.d_ion,A:S.d_a};const Vs=linspace(-60,40,201);const tru=Vs.map(V=>probeIV(V,o));
+ const Imax=Math.max(...tru.map(a=>Math.abs(a.I)));const R=S.d_r,FS=Imax*R*1.1,lsb=2*FS/2**S.d_bits;seed=seed||1;let s0=seed;
+ const meas=Vs.map((V,i)=>{const vR=tru[i].I*R+gn()*S.d_noise/100*FS;const q=Math.round(vR/lsb)*lsb;return [V-tru[i].I*R,q/R];});seed=s0;
+ // analysis
+ const lsbI=lsb/R,sm=meas.map((a,i)=>{let s=0,k=0;for(let j=Math.max(0,i-2);j<=Math.min(meas.length-1,i+2);j++){s+=meas[j][1];k++;}return [a[0],s/k];});
+ const Iis=-sm.slice(0,40).reduce((s,a)=>s+a[1],0)/40;
+ let kn=0,best=-Infinity;for(let i=1;i<sm.length;i++){const d=(sm[i][1]-sm[i-1][1])/(sm[i][0]-sm[i-1][0]);if(d>best){best=d;kn=i;}}
+ const VpEst=sm[kn][0];let iv=-1;for(let i=kn;i>0;i--){if(sm[i][1]<0){iv=i;break;}}const Vf=iv>=0?sm[iv][0]+(sm[iv+1][0]-sm[iv][0])*(-sm[iv][1])/(sm[iv+1][1]-sm[iv][1]):NaN;
+ const Ie=meas.map(([V,I])=>[V,I+Iis]);const lo=Vf,hi=VpEst-1;const floor=Math.max(8*lsbI,3*S.d_noise/100*FS/R,0.02*Iis);const win=Ie.filter(([V,I])=>V>lo&&V<hi&&I>floor);
+ let Tfit=NaN,fit=null;if(win.length>4){let sx=0,sy=0,sxx=0,sxy=0;for(const[V,I]of win){const y=Math.log(I);sx+=V;sy+=y;sxx+=V*V;sxy+=V*y;}const n=win.length,sl=(n*sxy-sx*sy)/(n*sxx-sx*sx),b=(sy-sl*sx)/n;Tfit=1/sl;fit={sl,b};}
+ const M=o.M*K.amu,nfit=isFinite(Tfit)&&Tfit>0?Iis/(0.61*K.e*o.A*1e-6*Math.sqrt(Tfit*K.e/M)):NaN;
+ const itf=interfero(S.d_f*1e9,S.d_L,o.n);const nint=itf.cut?NaN:itf.nl/(2/3*S.d_L);
+ LAST.diagnostics={n:o.n,Te:o.Te,Vp:o.Vp,A:o.A,R,bits:S.d_bits,noise:S.d_noise,Tfit,nfit,Vf,f:S.d_f,L:S.d_L,phi:itf.phi,nint};
+ $('d_Tfit').textContent=isFinite(Tfit)&&Tfit>0?Tfit.toFixed(2)+' eV':'fit failed';$('d_nfit').textContent=isFinite(nfit)?sci(nfit,2):'–';$('d_Vf').textContent=isFinite(Vf)?Vf.toFixed(1)+' V':'–';$('d_nint').textContent=itf.cut?'cut off':sci(nint,2);
+ kv('dOut',[['T<sub>e</sub> error',isFinite(Tfit)?((Tfit/o.Te-1)*100).toFixed(1)+' %':'–'],['n<sub>e</sub> error (probe)',isFinite(nfit)?((nfit/o.n-1)*100).toFixed(1)+' %':'–'],['Plasma potential (knee)',VpEst.toFixed(1)+' V'],['Ion saturation current',unit(Iis,'A')],['Electron saturation current',unit(tru[tru.length-1].Ies,'A')],['ADC LSB (current)',unit(lsb/R,'A')],['Max bias error from R',unit(Imax*R,'V')],['Interferometer phase shift',itf.phi.toFixed(2)+' rad ('+itf.fringes.toFixed(2)+' fringes)'],['Cutoff density at '+S.d_f+' GHz',sci(itf.nc,2)+' m⁻³'],['Line-integrated density',sci(itf.nl,2)+' m⁻²']]);
+ const c=C(),ymax=Math.max(...meas.map(a=>a[1]))*1.1,ymin=Math.min(...meas.map(a=>a[1]))*1.5;
+ const pIV=plot($('dIV'),{xr:[-60,40],yr:[Math.min(ymin,-ymax*0.05),ymax],xl:'probe bias V (V)',yl:'probe current (A)',series:[{pts:Vs.map((V,i)=>[V,tru[i].I]),col:c.teal,w:2},{pts:meas,col:c.acc,dots:true,r:2}],vlines:[{x:VpEst,col:c.amb,label:'V_p (knee)'},...(isFinite(Vf)?[{x:Vf,col:c.mut,label:'V_f'}]:[])]});
+ if(isFinite(lo)){const g=pIV.g;g.fillStyle=c.amb;g.globalAlpha=0.12;g.fillRect(pIV.X(lo),pIV.T,pIV.X(hi)-pIV.X(lo),pIV.ph);g.globalAlpha=1;}
+ const pos=Ie.filter(a=>a[1]>0);plot($('dLog'),{xr:[-40,40],yr:[Math.max(1e-9,Math.min(...pos.map(a=>a[1]))),Math.max(...pos.map(a=>a[1]))*3],ylog:true,xl:'probe bias V (V)',yl:'electron current (A)',series:[{pts:pos,col:c.acc,dots:true,r:2},...(fit?[{pts:linspace(lo-5,VpEst+3,40).map(V=>[V,Math.exp(fit.b+fit.sl*V)]),col:c.amb,w:2}]:[])]});
+ $('dWaveCap').textContent=itf.cut?`Cut off: n_e exceeds the critical density at ${S.d_f} GHz – raise the probing frequency.`:`Reference beam (teal) vs beam through plasma (violet): phase shift ${itf.phi.toFixed(2)} rad gives n_e ≈ ${sci(nint,2)} m⁻³.`;
+ const cv=$('dWave'),{g,w,h}=setup(cv);for(const[k,col,ph]of[[0,c.teal,0],[1,c.acc,itf.cut?null:itf.phi]]){g.strokeStyle=col;g.lineWidth=2;g.beginPath();const yc=h*(k?0.7:0.3);for(let x=0;x<w;x+=2){const y=ph===null&&k?(x<w*0.35?Math.sin(x/18):Math.sin(x/18)*Math.exp(-(x-w*0.35)/30)):Math.sin(x/18-(ph||0));x?g.lineTo(x,yc-y*h*0.16):g.moveTo(x,yc-y*h*0.16);}g.stroke();}}
+
+// ================= 7 PMI =================
+opt('m_tgt',Object.entries(TGT).map(([k,v])=>[k,v.name]));
+const MPRE=[['Custom'],['Sputter deposition: Ar → Cu, −400 V','Ar','Cu',17,5,-400,3],['Ion-thruster accel grid: Xe → Mo, −250 V','Xe','Mo',16,3,-250,0.5],['Hall channel wall: Xe → graphite, 300 eV ions','Xe','C',17.5,20,-300,5],['Fusion divertor: H → W, floating','H','W',19.5,30,0,5],['Plasma etch chamber: Ar → Al, −150 V','Ar','Al',16.7,3,-150,10]];
+opt('m_pre',MPRE.map((p,i)=>[i,p[0]]));$('m_pre').addEventListener('change',e=>{const p=MPRE[+e.target.value];if(!p[1])return;$('m_ion').value=p[1];$('m_tgt').value=p[2];const set=(id,v)=>{$(id).value=v;};set('m_n',p[3]);set('m_te',p[4]);set('m_b',p[5]);set('m_th',p[6]);['m_ion','m_tgt','m_n','m_te','m_b','m_th'].forEach(id=>$(id).dispatchEvent(new Event('input')));$('m_pre').value=e.target.value;});
+['m_ion','m_tgt','m_n','m_te','m_b','m_th'].forEach(id=>bind(id,{m_n:v=>sci(10**v,1)+' m⁻³',m_te:v=>v+' eV',m_b:v=>v===0?'floating':v+' V',m_th:v=>v+' mm'}[id],pmiUpd));
+function lifeFmt(hrs){if(!isFinite(hrs))return 'unlimited';if(hrs<1)return (hrs*60).toFixed(1)+' min';if(hrs<1e4)return (+hrs.toPrecision(3))+' h';return sci(hrs,2)+' h';}
+function pmiUpd(){const o={ion:S.m_ion,tgt:S.m_tgt,n:10**S.m_n,Te:S.m_te,bias:S.m_b,thick:S.m_th};const r=pmi(o);LAST.pmi={...o,...r};
+ $('m_E').textContent=Math.round(r.E)+' eV';$('m_Yv').textContent=r.Y>0?r.Y.toFixed(3):'0 (below threshold)';$('m_rate').textContent=r.rate>0?unit(r.rate*3.6e9,'')+'µm/h':'0';$('m_life').textContent=lifeFmt(r.life);
+ kv('mOut',[['Ion flux Γ<sub>i</sub>',sci(r.G,2)+' m⁻²s⁻¹'],['Ion current density',unit(r.G*K.e,'A/m²')],['Bohm (sound) speed',unit(r.cs,'m/s')],['Floating sheath drop',r.Vf.toFixed(1)+' V'],['Threshold energy E<sub>th</sub>',r.Eth.toFixed(0)+' eV'],['Heat flux to wall',unit(r.q,'W/m²')],['Atoms removed per m² per s',sci(r.Y*r.G,2)]]);
+ const c=C(),Es=logspace(1,4,160);const ser=Object.keys(TGT).map(k=>({pts:Es.map(E=>[E,yamamura(S.m_ion,k,E)]).filter(a=>a[1]>0),col:k===S.m_tgt?c.acc:c.mut,w:k===S.m_tgt?3.5:1.2,a:k===S.m_tgt?1:0.5}));
+ const labels=Object.keys(TGT).map(k=>({x:1e4*0.75,y:yamamura(S.m_ion,k,1e4*0.75)*1.15,t:k,col:k===S.m_tgt?c.acc:c.mut,bold:k===S.m_tgt}));
+ plot($('mY'),{xr:[10,1e4],yr:[1e-3,10],xlog:true,ylog:true,xl:'ion energy (eV)',yl:'sputter yield (atoms/ion)',series:ser,labels,vlines:[{x:r.Eth,col:c.mut,label:'E_th '+S.m_tgt}],marks:[{x:r.E,y:Math.max(r.Y,1.1e-3),col:r.Y>0?c.amb:c.red,label:r.Y>0?'Y = '+r.Y.toFixed(3):'below threshold'}]});}
+let atoms=[],ions=[];function mFrame(){const cv=$('mAnim');if(!cv.offsetParent)return;const {g,w,h}=setup(cv),c=C(),r=LAST.pmi;if(!r)return;
+ const sw=w*0.45;// potential profile
+ const pts=linspace(0,1,80).map(s=>[s,s<0.6?-0.5*r.Te*s/0.6:-0.5*r.Te-(r.E-0.5*r.Te)*((s-0.6)/0.4)**1.6]);
+ const y0=30,y1=h-30,vmin=-r.E*1.05;g.strokeStyle=c.line;g.strokeRect(10,y0-10,sw,y1-y0+20);g.strokeStyle=c.acc;g.lineWidth=2.5;g.beginPath();pts.forEach(([s,v],i)=>{const X=20+s*(sw-20),Y=y0+(v/vmin)*(y1-y0);i?g.lineTo(X,Y):g.moveTo(X,Y);});g.stroke();
+ g.fillStyle=c.mut;g.font='12px "IBM Plex Sans"';g.fillText('plasma',22,y0+4);g.fillText('presheath',20+0.25*(sw-20),y0+18);g.fillText('sheath',20+0.66*(sw-20),y0+18);g.fillText('wall φ = −'+Math.round(r.E)+' V',sw-110,y1+6);
+ const wx=w-60;g.fillStyle=c.mut;g.globalAlpha=0.5;g.fillRect(wx,10,50,h-20);g.globalAlpha=1;g.fillStyle=c.ink;g.fillText(TGT[S.m_tgt].name,wx-4,h-2);
+ if(!reduce&&Math.random()<0.5)ions.push({x:sw+20,y:20+Math.random()*(h-40),v:2+Math.min(6,Math.sqrt(r.E)/4)});
+ ions=ions.filter(p=>{p.x+=p.v;if(p.x>=wx){let nY=r.Y;while(nY>0){if(Math.random()<Math.min(1,nY))atoms.push({x:wx,y:p.y,vx:-(1+Math.random()*2),vy:(Math.random()-0.5)*3,life:70});nY-=1;}return false;}return true;});
+ g.fillStyle=c.amb;for(const p of ions){g.beginPath();g.arc(p.x,p.y,3,0,7);g.fill();}
+ atoms=atoms.filter(a=>(a.life-->0));g.fillStyle=c.teal;for(const a of atoms){a.x+=a.vx;a.y+=a.vy;g.beginPath();g.arc(a.x,a.y,2.4,0,7);g.fill();}
+ g.fillStyle=c.amb;g.fillText('ions →',sw+24,22);g.fillStyle=c.teal;g.fillText('← sputtered atoms',sw+24,h-10);}
+
+// ================= NOTEBOOK =================
+let NB=[];try{NB=JSON.parse(localStorage.getItem('prdt_nb')||'[]');}catch(e){}
+const saveNB=()=>{try{localStorage.setItem('prdt_nb',JSON.stringify(NB));}catch(e){}$('nbCount').textContent=NB.length?`(${NB.length})`:'';};
+const SUM={generation:r=>[`${r.gas}, p=${sci(r.p)} Torr, d=${r.d} cm, γ=${r.gam.toFixed(3)}, Vs=${S.g_vs} V, R=${unit(r.R,'Ω')}`,`Vb=${isFinite(r.Vb)?Math.round(r.Vb):'–'} V; ${r.on?'glow I='+unit(r.I,'A'):'no breakdown'}; Saha x=${sci(r.x)} at ${S.g_T} K`],
+ parameters:r=>[`n=${sci(r.n)} m⁻³, Te=${sci(r.Te)} eV, B=${r.B?unit(r.B,'T'):'0'}, M=${r.M}`,`λD=${len(r.lD)}, fpe=${hz(r.fpe)}, fce=${r.B?hz(r.fce):'–'}, β=${r.B?sci(r.beta):'∞'}, ND=${sci(r.ND)}`],
+ particles:r=>[`${r.sc}, ${r.sp}, B=${r.B} T, E=${r.E} V/m, W=${r.W} eV, θ=${r.th}°, Rm=${r.Rm}`,`rL=${len(r.rL)}, fc=${hz(r.fc)}, vE=${unit(r.vE,'m/s')}, loss cone ${r.lc.toFixed(1)}°`],
+ pic:r=>[`${r.mode}, N=${r.N}, L=${r.L}, Ng=${r.Ng}, dt=${r.dt}, v0=${r.v0}, vth=${r.vt}`,`t=${r.t.toFixed(1)}, γ theory=${r.gth?.toFixed(3)??'–'}, γ measured=${r.gm?.toFixed(3)??'–'}, energy drift=${(r.drift*100).toFixed(2)} %`],
+ propulsion:r=>[`${r.mode}, ${r.prop}, V=${r.V} V, ṁ=${r.mdot} mg/s, ηm=${r.etaM}, ηv=${r.etaV}, θ=${r.theta}°`,`T=${unit(r.T,'N')}, Isp=${Math.round(r.Isp)} s, P=${unit(r.P,'W')}, η=${(r.eta*100).toFixed(1)} %, Δv=${unit(r.dv,'m/s')}`],
+ diagnostics:r=>[`true n=${sci(r.n)}, Te=${r.Te} eV, A=${r.A} mm², R=${r.R} Ω, ${r.bits}-bit, noise ${r.noise} %; ${r.f} GHz, L=${r.L} m`,`Te fit=${isFinite(r.Tfit)?r.Tfit.toFixed(2):'–'} eV, n probe=${sci(r.nfit)}, n interf.=${sci(r.nint)}, Vf=${isFinite(r.Vf)?r.Vf.toFixed(1):'–'} V`],
+ pmi:r=>[`${r.ion} → ${r.tgt}, n=${sci(r.n)}, Te=${r.Te} eV, bias=${r.bias} V, wall ${r.thick} mm`,`E=${Math.round(r.E)} eV, Y=${r.Y.toFixed(3)}, erosion=${(r.rate*3.6e9).toPrecision(3)} µm/h, life=${lifeFmt(r.life)}, q=${unit(r.q,'W/m²')}`]};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rec]');if(!b)return;const lab=b.dataset.rec;if(lab==='pic')picStats();const r=LAST[lab];if(!r){toast('Nothing to record yet');return;}const [inp,out]=SUM[lab](r);NB.unshift({t:new Date().toLocaleString(),lab,inp,out});saveNB();renderNB();toast('Recorded in notebook');});
+function renderNB(){$('nbEmpty').hidden=NB.length>0;$('nbT').innerHTML=NB.length?'<tr><th>Time</th><th>Lab</th><th>Inputs</th><th>Results</th><th></th></tr>'+NB.map((r,i)=>`<tr><td>${esc(r.t)}</td><td>${esc(r.lab)}</td><td>${esc(r.inp)}</td><td>${esc(r.out)}</td><td><button data-del="${i}" aria-label="Delete run">✕</button></td></tr>`).join(''):'';}
+$('nbT').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){NB.splice(+b.dataset.del,1);saveNB();renderNB();}});
+const csv=()=>['time,lab,inputs,results',...NB.map(r=>[r.t,r.lab,r.inp,r.out].map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(','))].join('\n');
+let DL=null;(async()=>{try{DL=await window.claude?.use?.('downloads');}catch(e){}})();
+$('nb_csv').onclick=async()=>{if(!NB.length){toast('Notebook is empty');return;}if(DL){try{await DL.save({filename:'PRDT_lab_notebook.csv',data:csv()});toast('Saved');}catch(e){toast(e.code==='declined'?'Download cancelled':'Download not available – use Copy CSV');}}else{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download='PRDT_lab_notebook.csv';a.click();}catch(e){toast('Use Copy CSV');}}};
+$('nb_copy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copied');}catch(e){toast('Copy blocked by browser');}};
+$('nb_clear').onclick=()=>{if(!NB.length)return;NB=[];saveNB();renderNB();toast('Notebook cleared');};
+$('s_run').onclick=runSweep;
+function runSweep(){const c=C(),st=S.s_study||$('s_study').value,cv=$('sCv');let cap='';
+ if(st==='isp'){const Vs=linspace(100,2000,100);const ser=['Xe','Kr','Ar','I'].map((p,i)=>({pts:Vs.map(V=>{const a=thruster({...propO(V),prop:p});return [a.Isp,a.TP*1e6];}),col:[c.acc,c.teal,c.amb,c.red][i],w:2.5}));const allx=ser.flatMap(s=>s.pts.map(p=>p[0])),ally=ser.flatMap(s=>s.pts.map(p=>p[1]));
+  plot(cv,{xr:[0,Math.max(...allx)*1.05],yr:[0,Math.max(...ally)*1.1],xl:'specific impulse (s)',yl:'thrust-to-power (mN/kW)',series:ser,labels:['Xe','Kr','Ar','I'].map((p,i)=>({x:ser[i].pts[8][0],y:ser[i].pts[8][1]*1.04,t:p,col:ser[i].col,bold:true}))});cap='The electric-propulsion trade curve: every propellant moves along its own line as voltage rises – more Isp means less thrust per kW.';}
+ if(st==='prop'){const Vs=linspace(100,2000,100);const ser=['Xe','Kr','Ar','I'].map((p,i)=>({pts:Vs.map(V=>[V,thruster({...propO(V),prop:p}).T*1000]),col:[c.acc,c.teal,c.amb,c.red][i],w:2.5}));plot(cv,{xr:[100,2000],yr:[0,Math.max(...ser.flatMap(s=>s.pts.map(p=>p[1])))*1.1],xl:'voltage (V)',yl:'thrust (mN) at equal mass flow',series:ser,labels:['Xe','Kr','Ar','I'].map((p,i)=>({x:1850,y:ser[i].pts[95][1]*1.04,t:p,col:ser[i].col,bold:true}))});cap='At equal mass flow, heavier propellants give more thrust per kW but lower Isp – the Xe/Kr/Ar/I trade-off.';}
+ if(st==='yield'){const Es=logspace(1,4,150);plot(cv,{xr:[10,1e4],yr:[1e-3,10],xlog:true,ylog:true,xl:'ion energy (eV)',yl:`${S.m_ion} sputter yield`,series:Object.keys(TGT).map((k,i)=>({pts:Es.map(E=>[E,yamamura(S.m_ion,k,E)]).filter(a=>a[1]>0),col:[c.acc,c.teal,c.amb,c.red,c.grn,c.mut,c.ink][i],w:2})),labels:Object.keys(TGT).map((k,i)=>({x:7000,y:yamamura(S.m_ion,k,7000)*1.12,t:k,col:[c.acc,c.teal,c.amb,c.red,c.grn,c.mut,c.ink][i],bold:true}))});cap='Low-threshold metals (Cu, Al) erode first; W and graphite resist – why they line divertors and grids.';}
+ if(st==='paschen'){drawPaschenTo(cv);cap='Each gas has its own Paschen minimum; He and Ne need the highest pd for minimum breakdown.';}
+ if(st==='blackout'){const ns=logspace(10,21,120);plot(cv,{xr:[1e10,1e21],yr:[1e5,1e12],xlog:true,ylog:true,xl:'electron density (m⁻³)',yl:'plasma frequency (Hz)',series:[{pts:ns.map(n=>[n,8.98*Math.sqrt(n)]),col:c.acc,w:3}],hlines:BANDS.filter((_,i)=>i%2==0||i>5).map(([nm,f])=>({y:f,col:c.amb,label:nm}))});cap='A band is blacked out where the violet line rises above its frequency.';}
+ $('sCap').textContent=cap;}
+function drawPaschenTo(cv){const c=C(),gam=10**S.g_gam;plot(cv,{xr:[0.01,1000],yr:[50,20000],xlog:true,ylog:true,xl:'p·d (Torr·cm)',yl:'breakdown voltage (V)',series:Object.keys(GAS).map(k=>({pts:logspace(-2,3,200).map(pd=>[pd,paschen(k,pd,gam)]).filter(p=>isFinite(p[1])&&p[1]>0),col:GAS[k].col,w:2})),labels:Object.keys(GAS).map(k=>{const m=paschenMin(k,gam);return {x:m.pd*1.1,y:m.V*0.86,t:k,col:GAS[k].col,bold:true};})});}
+$('s_study').addEventListener('change',runSweep);
+
+// ================= ROUTER & LOOP =================
+const VIEWS=['overview','generation','parameters','particles','pic','propulsion','diagnostics','pmi','notebook'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+ requestAnimationFrame(()=>{({generation:genUpd,parameters:parUpd,particles:xUpd,pic:picDraw,propulsion:propUpd,diagnostics:diagUpd,pmi:pmiUpd,notebook:()=>{renderNB();runSweep();}})[v]?.();});}
+addEventListener('hashchange',route);
+const ro=new ResizeObserver(()=>route());ro.observe(document.body);
+function loop(t){ovDraw(t);tubeDraw(t);xFrame();picFrame();tFrame(t);mFrame();requestAnimationFrame(loop);}
+// boot
+genUpd();parUpd();xReset();picReset();propUpd();diagUpd();pmiUpd();saveNB();renderNB();route();requestAnimationFrame(loop);
+// hot reload state
+const H=window.claude?.hot;H?.snapshot?.(()=>({vals:Object.fromEntries([...document.querySelectorAll('input[type=range],select')].map(e=>[e.id,e.value]))}));
+H?.ready?.(d=>{if(d?.vals){for(const[k,v]of Object.entries(d.vals)){const e=$(k);if(e){e.value=v;}}document.querySelectorAll('input[type=range],select').forEach(e=>e.dispatchEvent(new Event('input')));route();}});
+}
+</script>
+</body>
+</html>
