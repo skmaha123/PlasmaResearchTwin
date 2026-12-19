@@ -494,7 +494,7 @@ function unit(x,u,d=3){if(!isFinite(x))return '∞';const P=[[1e9,'G'],[1e6,'M']
 function hz(x){return unit(x,'Hz');}
 function len(x){return unit(x,'m');}
 // ---------- canvas ----------
-function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.max(260,r.width),h=+cv.getAttribute('height');if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.height=h+'px';}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return {g,w,h};}
+function setup(cv){if(!cv.dataset.h)cv.dataset.h=cv.getAttribute('height')||cv.clientHeight||300;const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),w=Math.max(260,r.width),h=+cv.dataset.h;if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d);cv.style.height=h+'px';}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return {g,w,h};}
 function plot(cv,o){ // o:{xr,yr,xlog,ylog,xl,yl,series:[{pts,col,w,dash,dots}],vlines,hlines,marks}
  const {g,w,h}=setup(cv),c=C(),L=58,R=14,T=14,B=40,pw=w-L-R,ph=h-T-B;
  const tx=v=>o.xlog?Math.log10(v):v,ty=v=>o.ylog?Math.log10(v):v;
@@ -812,7 +812,7 @@ const VIEWS=['overview','generation','parameters','particles','pic','propulsion'
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('#nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
  requestAnimationFrame(()=>{({generation:genUpd,parameters:parUpd,particles:xUpd,pic:picDraw,propulsion:propUpd,diagnostics:diagUpd,pmi:pmiUpd,notebook:()=>{renderNB();runSweep();}})[v]?.();});}
 addEventListener('hashchange',route);
-const ro=new ResizeObserver(()=>route());ro.observe(document.body);
+let roW=0,roF=0;const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(Math.abs(w-roW)<2)return;roW=w;cancelAnimationFrame(roF);roF=requestAnimationFrame(route);});ro.observe(document.body);
 function loop(t){ovDraw(t);tubeDraw(t);xFrame();picFrame();tFrame(t);mFrame();requestAnimationFrame(loop);}
 // boot
 genUpd();parUpd();xReset();picReset();propUpd();diagUpd();pmiUpd();saveNB();renderNB();route();requestAnimationFrame(loop);

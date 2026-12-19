@@ -27,3 +27,9 @@ Results are for teaching and are approximate:
 - Sputter yields use a Yamamura-type formula without per-material Q factors (accuracy within about a factor of 1.5–2).
 - The discharge sustaining voltage is approximated by the Paschen minimum.
 - The PIC code is a 1D, normalised, electrostatic model.
+
+
+## Version 1.1 (fix)
+- Fixed canvases that kept growing taller on high-resolution (Retina / 125–200 % scaled) screens. This made the animations freeze or crawl on GitHub Pages.
+- Window resizing no longer triggers repeated recomputation.
+- Upload the **files** (index.html, README.md, .nojekyll) to the repository root, not the zip and not a folder.
